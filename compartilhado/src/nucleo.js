@@ -303,6 +303,7 @@ function tipoPacote(header,payload){
     case 'vp+jwt':return 'PROVA';
     case 'rotacao+jwt':return 'ROTACAO';
     case 'recusa+jwt':return 'RECUSA';
+    case 'envc+jwt':return 'ENVELOPE-COFRE';
   }
   return null;
 }
@@ -314,7 +315,7 @@ function cvKey(jti){
 }
 const embrulhar=tok=>{const{header,payload}=decodeJWT(tok);return `SYSTEKNA:${tipoPacote(header,payload)}:${tok}`};
 
-/* ================= JWT EdDSA ================= */
+/* ================= JWT EdDSA / ECDSA ================= */
 // quem: a identidade que assina. Padrão: a da sessão. A Carteira passa a identidade escolhida (Pessoal, Profissional…).
 async function signJWT(typ,payload,quem=ses){
   const header={alg:'EdDSA',typ,kid:`${quem.did}#${quem.edMb}`};
@@ -332,20 +333,104 @@ function decodeJWT(texto){
   if(env){const real=tipoPacote(r.header,r.payload);if(env[1]!==real)throw new Error(`O pacote diz ${env[1]||'sem tipo'}, mas o conteúdo é ${real||'desconhecido'}. Ele foi alterado.`)}
   return r;
 }
-function didToEdKey(did){
+
+/* ================= Suporte Multicodec Universal: Ed25519 & NIST P-256 (ESP32) ================= */
+const P256_P=0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+const P256_A=-3n;
+const P256_B=0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+function decompressP256(comp){
+  if(comp.length!==33||(comp[0]!==2&&comp[0]!==3))throw new Error('Ponto comprimido NIST P-256 inválido.');
+  const pfx=comp[0], x=BigInt('0x'+hex(comp.slice(1)));
+  const mod=(n,m)=>((n%m)+m)%m;
+  const modPow=(base,exp,m)=>{
+    let res=1n;base=mod(base,m);
+    while(exp>0n){if(exp%2n===1n)res=mod(res*base,m);base=mod(base*base,m);exp/=2n}
+    return res;
+  };
+  const rhs=mod(modPow(x,3n,P256_P)+mod(P256_A*x,P256_P)+P256_B,P256_P);
+  let y=modPow(rhs,(P256_P+1n)/4n,P256_P);
+  if(mod(y,2n)!==BigInt(pfx%2))y=mod(P256_P-y,P256_P);
+  const xH=x.toString(16).padStart(64,'0'), yH=y.toString(16).padStart(64,'0');
+  return cat(new Uint8Array([0x04]),hexB(xH),hexB(yH));
+}
+
+async function didToKey(did){
   if(!/^did:key:z/.test(did))throw new Error('O assinante não usa did:key, então a chave não pode ser lida do próprio DID.');
   const b=b58dec(did.slice(9));
-  if(b.length!==34||b[0]!==0xed||b[1]!==0x01)throw new Error('O did:key não é uma chave Ed25519.');
-  return S.importKey('raw',b.slice(2),{name:'Ed25519'},false,['verify']);
+  // Ed25519: multicodec 0xed01 (34 bytes: prefixo 0xed 0x01 + 32 bytes pubkey)
+  if(b.length===34&&b[0]===0xed&&b[1]===0x01){
+    return{type:'Ed25519',alg:'EdDSA',cryptoKey:await S.importKey('raw',b.slice(2),{name:'Ed25519'},false,['verify'])};
+  }
+  // NIST P-256 (ESP32 Pocket HSM): multicodec 0x1200 ou varint 0x8024 (35 bytes: prefixo 2 bytes + 33 bytes compressed pubkey)
+  if(b.length===35&&((b[0]===0x12&&b[1]===0x00)||(b[0]===0x80&&b[1]===0x24))){
+    const uncompressed=decompressP256(b.slice(2));
+    return{type:'P-256',alg:'ES256',cryptoKey:await S.importKey('raw',uncompressed,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])};
+  }
+  throw new Error('Formato ou algoritmo do did:key não suportado (esperado Ed25519 did:key:z6Mk... ou NIST P-256 did:key:zDna...).');
 }
-async function verifyJWT(tok,typ){
+const didToEdKey=async did=>(await didToKey(did)).cryptoKey;
+
+async function verifyJWT(tok,typ,opts={}){
   const{header,payload,parts,tok:jwt}=decodeJWT(tok);
-  if(header.alg!=='EdDSA')throw new Error(`Algoritmo ${header.alg} não suportado. Use EdDSA.`);
+  if(header.alg!=='EdDSA'&&header.alg!=='ES256')throw new Error(`Algoritmo ${header.alg} não suportado. Use EdDSA ou ES256.`);
   if(typ&&header.typ!==typ)throw new Error(`O token é do tipo ${header.typ||'sem tipo'}, mas aqui se espera ${typ}.`);
   const did=String(header.kid||payload.iss||'').split('#')[0];
   if(payload.iss&&payload.iss!==did)throw new Error('O emissor declarado não confere com a chave que assinou.');
-  const ok=await S.verify({name:'Ed25519'},await didToEdKey(did),b64u.dec(parts[2]),te.encode(parts[0]+'.'+parts[1]));
-  return{ok,header,payload,did,tok:jwt};
+  const keyInfo=await didToKey(did);
+  if(keyInfo.alg!==header.alg)throw new Error(`Algoritmo do cabeçalho (${header.alg}) incompatível com o tipo de chave do DID (${keyInfo.alg}).`);
+
+  let ok=false;
+  const data=te.encode(parts[0]+'.'+parts[1]), sig=b64u.dec(parts[2]);
+  if(keyInfo.alg==='EdDSA'){
+    ok=await S.verify({name:'Ed25519'},keyInfo.cryptoKey,sig,data);
+  }else if(keyInfo.alg==='ES256'){
+    ok=await S.verify({name:'ECDSA',hash:{name:'SHA-256'}},keyInfo.cryptoKey,sig,data);
+  }
+  if(!ok&&opts.strictSignature!==false)throw new Error('Assinatura criptográfica do token inválida ou corrompida.');
+
+  // Hardening de claims de tempo e audiência (TASK-103)
+  const tol=opts.clockTolerance!==undefined?opts.clockTolerance:60;
+  const agora=opts.currentTime!==undefined?opts.currentTime:Math.floor(Date.now()/1000);
+
+  if(!opts.ignoreExp&&payload.exp!==undefined&&typeof payload.exp==='number'){
+    if(agora>payload.exp+tol)throw new Error(`Token expirado (exp=${payload.exp}, agora=${agora}).`);
+  }
+  if(!opts.ignoreNbf&&payload.nbf!==undefined&&typeof payload.nbf==='number'){
+    if(agora<payload.nbf-tol)throw new Error(`Token ainda não é válido (nbf=${payload.nbf}, agora=${agora}).`);
+  }
+  if(opts.aud){
+    const auds=Array.isArray(payload.aud)?payload.aud:(payload.aud?[payload.aud]:[]);
+    if(!auds.includes(opts.aud))throw new Error(`Audiência do token incompatível. Esperado: ${opts.aud}, recebido: ${payload.aud||'nenhuma'}.`);
+  }
+
+  return{ok,header,payload,did,tok:jwt,keyType:keyInfo.type};
+}
+
+/* ================= ponte de envelopes (.envc <-> SYSTEKNA:ENVELOPE-COFRE) ================= */
+async function embrulharEnvc(envcJson,quem=ses){
+  const envc=typeof envcJson==='string'?JSON.parse(envcJson):envcJson;
+  if(!envc.schema||!envc.ciphertext_b64)throw new Error('Estrutura de envelope .envc inválida.');
+  const payload={
+    typ:'envc+jwt',
+    jti:'urn:uuid:'+crypto.randomUUID(),
+    iss:quem.did,
+    iat:now(),
+    envc:{
+      schema:envc.schema,
+      format:envc.format||'STK',
+      subject_did:envc.subject_did,
+      data_sha256:envc.data_sha256,
+      encryption:envc.encryption,
+      ciphertext_b64:envc.ciphertext_b64
+    }
+  };
+  const tok=await signJWT('envc+jwt',payload,quem);
+  return `SYSTEKNA:ENVELOPE-COFRE:${tok}`;
+}
+function desembrulharEnvc(texto){
+  const{header,payload}=decodeJWT(texto);
+  if(header.typ!=='envc+jwt'||!payload.envc)throw new Error('O pacote não contém um envelope de cofre (.envc).');
+  return payload.envc;
 }
 
 /* ================= mensagens (X25519 + AES-256-GCM) ================= */

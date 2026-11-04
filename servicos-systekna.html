@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p8ZHkBtqsW2ZCY88+4TqHg0e6+D861QRc4DaPMaxyyE='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kKl33Me+uqv1ALztW7FFrMP6Kp7FamuQRbGbSJajWUg='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="servicos.webmanifest">
@@ -511,7 +511,7 @@ body[data-screen="sApp"] .dock{display:grid}
       <label class="f" style="margin-top:0"><span>App</span><select id="gaApp"></select></label>
       <label class="f"><span>Funcionalidade</span><select id="gaFn"></select></label>
       <button class="btn" id="gaGen">Gerar desafio</button>
-      <div id="gaChal" hidden><label class="f"><span>Desafio, válido por 10 minutos e uma única vez</span><textarea class="mono" id="gaChalT" rows="4" readonly></textarea></label><button class="btn ghost" id="gaChalC">Copiar desafio</button></div>
+      <div id="gaChal" hidden><label class="f"><span>Desafio, válido por 10 minutos e uma única vez</span><textarea class="mono" id="gaChalT" rows="4" readonly></textarea></label><div style="display:flex;gap:8px;margin-top:6px;"><button class="btn ghost" id="gaChalC" style="flex:1;">Copiar desafio</button><button class="btn" id="gaAutoWait" style="flex:1;">Aguardar pela fila (Automático)</button></div><p class="hint" id="gaQueueStatus" style="font-size:12px;color:var(--accent);margin-top:6px;" hidden></p></div>
       <div class="sec-h">Conferir crachá</div>
       <label class="f" id="gaF" style="margin-top:0"><span>Prova da carteira</span><textarea class="mono" id="gaPT" rows="5" spellcheck="false" placeholder="SYSTEKNA:PROVA:…"></textarea></label>
       <button class="btn" id="gaGo">Conferir acesso</button>
@@ -849,6 +849,7 @@ function tipoPacote(header,payload){
     case 'vp+jwt':return 'PROVA';
     case 'rotacao+jwt':return 'ROTACAO';
     case 'recusa+jwt':return 'RECUSA';
+    case 'envc+jwt':return 'ENVELOPE-COFRE';
   }
   return null;
 }
@@ -860,7 +861,7 @@ function cvKey(jti){
 }
 const embrulhar=tok=>{const{header,payload}=decodeJWT(tok);return `SYSTEKNA:${tipoPacote(header,payload)}:${tok}`};
 
-/* ================= JWT EdDSA ================= */
+/* ================= JWT EdDSA / ECDSA ================= */
 // quem: a identidade que assina. Padrão: a da sessão. A Carteira passa a identidade escolhida (Pessoal, Profissional…).
 async function signJWT(typ,payload,quem=ses){
   const header={alg:'EdDSA',typ,kid:`${quem.did}#${quem.edMb}`};
@@ -878,20 +879,104 @@ function decodeJWT(texto){
   if(env){const real=tipoPacote(r.header,r.payload);if(env[1]!==real)throw new Error(`O pacote diz ${env[1]||'sem tipo'}, mas o conteúdo é ${real||'desconhecido'}. Ele foi alterado.`)}
   return r;
 }
-function didToEdKey(did){
+
+/* ================= Suporte Multicodec Universal: Ed25519 & NIST P-256 (ESP32) ================= */
+const P256_P=0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+const P256_A=-3n;
+const P256_B=0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+function decompressP256(comp){
+  if(comp.length!==33||(comp[0]!==2&&comp[0]!==3))throw new Error('Ponto comprimido NIST P-256 inválido.');
+  const pfx=comp[0], x=BigInt('0x'+hex(comp.slice(1)));
+  const mod=(n,m)=>((n%m)+m)%m;
+  const modPow=(base,exp,m)=>{
+    let res=1n;base=mod(base,m);
+    while(exp>0n){if(exp%2n===1n)res=mod(res*base,m);base=mod(base*base,m);exp/=2n}
+    return res;
+  };
+  const rhs=mod(modPow(x,3n,P256_P)+mod(P256_A*x,P256_P)+P256_B,P256_P);
+  let y=modPow(rhs,(P256_P+1n)/4n,P256_P);
+  if(mod(y,2n)!==BigInt(pfx%2))y=mod(P256_P-y,P256_P);
+  const xH=x.toString(16).padStart(64,'0'), yH=y.toString(16).padStart(64,'0');
+  return cat(new Uint8Array([0x04]),hexB(xH),hexB(yH));
+}
+
+async function didToKey(did){
   if(!/^did:key:z/.test(did))throw new Error('O assinante não usa did:key, então a chave não pode ser lida do próprio DID.');
   const b=b58dec(did.slice(9));
-  if(b.length!==34||b[0]!==0xed||b[1]!==0x01)throw new Error('O did:key não é uma chave Ed25519.');
-  return S.importKey('raw',b.slice(2),{name:'Ed25519'},false,['verify']);
+  // Ed25519: multicodec 0xed01 (34 bytes: prefixo 0xed 0x01 + 32 bytes pubkey)
+  if(b.length===34&&b[0]===0xed&&b[1]===0x01){
+    return{type:'Ed25519',alg:'EdDSA',cryptoKey:await S.importKey('raw',b.slice(2),{name:'Ed25519'},false,['verify'])};
+  }
+  // NIST P-256 (ESP32 Pocket HSM): multicodec 0x1200 ou varint 0x8024 (35 bytes: prefixo 2 bytes + 33 bytes compressed pubkey)
+  if(b.length===35&&((b[0]===0x12&&b[1]===0x00)||(b[0]===0x80&&b[1]===0x24))){
+    const uncompressed=decompressP256(b.slice(2));
+    return{type:'P-256',alg:'ES256',cryptoKey:await S.importKey('raw',uncompressed,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])};
+  }
+  throw new Error('Formato ou algoritmo do did:key não suportado (esperado Ed25519 did:key:z6Mk... ou NIST P-256 did:key:zDna...).');
 }
-async function verifyJWT(tok,typ){
+const didToEdKey=async did=>(await didToKey(did)).cryptoKey;
+
+async function verifyJWT(tok,typ,opts={}){
   const{header,payload,parts,tok:jwt}=decodeJWT(tok);
-  if(header.alg!=='EdDSA')throw new Error(`Algoritmo ${header.alg} não suportado. Use EdDSA.`);
+  if(header.alg!=='EdDSA'&&header.alg!=='ES256')throw new Error(`Algoritmo ${header.alg} não suportado. Use EdDSA ou ES256.`);
   if(typ&&header.typ!==typ)throw new Error(`O token é do tipo ${header.typ||'sem tipo'}, mas aqui se espera ${typ}.`);
   const did=String(header.kid||payload.iss||'').split('#')[0];
   if(payload.iss&&payload.iss!==did)throw new Error('O emissor declarado não confere com a chave que assinou.');
-  const ok=await S.verify({name:'Ed25519'},await didToEdKey(did),b64u.dec(parts[2]),te.encode(parts[0]+'.'+parts[1]));
-  return{ok,header,payload,did,tok:jwt};
+  const keyInfo=await didToKey(did);
+  if(keyInfo.alg!==header.alg)throw new Error(`Algoritmo do cabeçalho (${header.alg}) incompatível com o tipo de chave do DID (${keyInfo.alg}).`);
+
+  let ok=false;
+  const data=te.encode(parts[0]+'.'+parts[1]), sig=b64u.dec(parts[2]);
+  if(keyInfo.alg==='EdDSA'){
+    ok=await S.verify({name:'Ed25519'},keyInfo.cryptoKey,sig,data);
+  }else if(keyInfo.alg==='ES256'){
+    ok=await S.verify({name:'ECDSA',hash:{name:'SHA-256'}},keyInfo.cryptoKey,sig,data);
+  }
+  if(!ok&&opts.strictSignature!==false)throw new Error('Assinatura criptográfica do token inválida ou corrompida.');
+
+  // Hardening de claims de tempo e audiência (TASK-103)
+  const tol=opts.clockTolerance!==undefined?opts.clockTolerance:60;
+  const agora=opts.currentTime!==undefined?opts.currentTime:Math.floor(Date.now()/1000);
+
+  if(!opts.ignoreExp&&payload.exp!==undefined&&typeof payload.exp==='number'){
+    if(agora>payload.exp+tol)throw new Error(`Token expirado (exp=${payload.exp}, agora=${agora}).`);
+  }
+  if(!opts.ignoreNbf&&payload.nbf!==undefined&&typeof payload.nbf==='number'){
+    if(agora<payload.nbf-tol)throw new Error(`Token ainda não é válido (nbf=${payload.nbf}, agora=${agora}).`);
+  }
+  if(opts.aud){
+    const auds=Array.isArray(payload.aud)?payload.aud:(payload.aud?[payload.aud]:[]);
+    if(!auds.includes(opts.aud))throw new Error(`Audiência do token incompatível. Esperado: ${opts.aud}, recebido: ${payload.aud||'nenhuma'}.`);
+  }
+
+  return{ok,header,payload,did,tok:jwt,keyType:keyInfo.type};
+}
+
+/* ================= ponte de envelopes (.envc <-> SYSTEKNA:ENVELOPE-COFRE) ================= */
+async function embrulharEnvc(envcJson,quem=ses){
+  const envc=typeof envcJson==='string'?JSON.parse(envcJson):envcJson;
+  if(!envc.schema||!envc.ciphertext_b64)throw new Error('Estrutura de envelope .envc inválida.');
+  const payload={
+    typ:'envc+jwt',
+    jti:'urn:uuid:'+crypto.randomUUID(),
+    iss:quem.did,
+    iat:now(),
+    envc:{
+      schema:envc.schema,
+      format:envc.format||'STK',
+      subject_did:envc.subject_did,
+      data_sha256:envc.data_sha256,
+      encryption:envc.encryption,
+      ciphertext_b64:envc.ciphertext_b64
+    }
+  };
+  const tok=await signJWT('envc+jwt',payload,quem);
+  return `SYSTEKNA:ENVELOPE-COFRE:${tok}`;
+}
+function desembrulharEnvc(texto){
+  const{header,payload}=decodeJWT(texto);
+  if(header.typ!=='envc+jwt'||!payload.envc)throw new Error('O pacote não contém um envelope de cofre (.envc).');
+  return payload.envc;
 }
 
 /* ================= mensagens (X25519 + AES-256-GCM) ================= */
@@ -1701,7 +1786,7 @@ function showBook(){
 }
 // Aviso de troca de chave (rotacao+jwt): assinado pela chave antiga, com o aceite assinado pela nova.
 async function avisoValido(texto){
-  const r=await verifyJWT(texto,'rotacao+jwt');
+  const r=await verifyJWT(texto,'rotacao+jwt',{strictSignature:false});
   if(!r.ok)throw new Error('A assinatura da chave antiga não confere: o aviso foi alterado.');
   const p=r.payload;
   if(!p.novo||p.novo===p.iss)throw new Error('O aviso não diz qual é a chave nova.');
@@ -2156,7 +2241,7 @@ function solicitarEmissao(){
 }
 // Aprovação de emissão que chegou pela fila (assinada pela Governança do serviço).
 async function aceitarAprovacao(tok){
-  const r=await verifyJWT(tok),p=r.payload;
+  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true,ignoreNbf:true}),p=r.payload;
   if(r.header.typ!=='vc+jwt'||!p.vc||vcType(p)!=='ServiceAccreditationCredential')throw new Error('Isto não é uma aprovação de emissão.');
   if(!r.ok)throw new Error('A assinatura não confere: a aprovação foi alterada.');
   if(p.sub!==ses.did)throw new Error('Esta aprovação é de outro serviço.');
@@ -2175,7 +2260,7 @@ async function aceitarAprovacao(tok){
 }
 // Recusa da Governança a um pedido de aprovação de emissão: o pedido sai de "aguardando" com o motivo.
 async function aceitarRecusaGov(tok){
-  const r=await verifyJWT(tok,'recusa+jwt'),p=r.payload;
+  const r=await verifyJWT(tok,'recusa+jwt',{strictSignature:false}),p=r.payload;
   if(!r.ok||!daGov(r.did)||p.sub!==ses.did)throw new Error('Recusa que não é da Governança deste serviço.');
   const pd=st.pendentes.find(x=>x.nonce===p.nonce);if(!pd)throw new Error('Não há pedido com este número.');
   pd.recusa=String(p.motivo||'Sem motivo');
@@ -2207,7 +2292,7 @@ async function sincronizarSrv(manual){
   for(const d of await buscarSolicitacoes()){
     if(!d.erro){
       try{
-        const r=await verifyJWT(d.tok,'pedido+jwt'),p=r.payload;
+        const r=await verifyJWT(d.tok,'pedido+jwt',{strictSignature:false,ignoreExp:true}),p=r.payload;
         if(!r.ok)throw new Error('A assinatura do pedido não confere.');
         if(p.wanted!=='BadgeCredential')throw new Error('Este pedido não é de crachá.');
         if(typeof p.x!=='string')throw new Error('O pedido não traz a chave de cifragem de quem pediu.');
@@ -2275,7 +2360,7 @@ let pedido=null;
 async function abrirPedido(x){
   const H=$('#cqH'),fail=m=>{H.textContent=m;H.classList.add('bad');voltarEntrada()};
   H.textContent='';H.classList.remove('bad');$('#cOut').hidden=true;$('#cForm').hidden=true;$('#cWho').innerHTML='';
-  let r;try{r=await verifyJWT(x.tok)}catch(e){return fail(e.message)}
+  let r;try{r=await verifyJWT(x.tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
   const p=r.payload;
   if(r.header.typ!=='pedido+jwt')return fail('Isto não é um pedido. Na carteira, a pessoa gera o pedido de crachá.');
   if(!r.ok)return fail('A assinatura do pedido não confere: ele foi alterado ou não foi assinado por este DID.');
@@ -2286,7 +2371,7 @@ async function abrirPedido(x){
   if((st.recusas||[]).some(x=>x.nonce===p.nonce))return fail('Este pedido já foi recusado. A pessoa pode enviar um pedido novo.');
   if(!credOk())return fail('O serviço está sem aprovação de emissão válida da Governança. Sem ela, não emite crachás.');
   if(!p.identidade)return fail('O pedido não traz a Identidade aprovada pela Governança.');
-  let id;try{id=await verifyJWT(p.identidade,'vc+jwt')}catch(e){return fail(`A Identidade do pedido não é legível: ${e.message}`)}
+  let id;try{id=await verifyJWT(p.identidade,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){return fail(`A Identidade do pedido não é legível: ${e.message}`)}
   const q=id.payload;
   if(!id.ok)return fail('A assinatura da Identidade não confere: ela foi alterada.');
   if(vcType(q)!=='IdentityCredential')return fail('O pedido não traz uma Identidade.');
@@ -2401,16 +2486,58 @@ $('#gaGen').onclick=async()=>{
   if(!credOk())return toast('Sem aprovação de emissão válida para o serviço',true);
   const f=a.funcoes.find(x=>x.id===$('#gaFn').value);
   const nonce=b64u.enc(rnd(18)),iat=now(),purpose=f?`${f.nome} em ${app}`:`Acesso a ${app}`;
+  const currentNonce = nonce;
   $('#gaChalT').value=embrulhar(await signJWT('desafio+jwt',{iss:ses.did,name:nomeServico(),nonce,purpose,accept:'BadgeCredential',app,...(f?{funcao:f.id}:{}),iat,exp:iat+600}));
   st.challenges=st.challenges.filter(c=>c.exp>iat-86400);
   st.challenges.push({nonce,type:'BadgeCredential',app,...(f?{funcao:f.id,funcaoNome:f.nome}:{}),purpose,iat,exp:iat+600,used:false});await save();
   $('#gaChal').hidden=false;toast('Desafio gerado');
+
+  // Monitoramento automático via filas cifradas (TASK-106)
+  iniciarEsperaDesafioNaFila(currentNonce);
 };
+
+let desafioFilaTimer = null;
+function iniciarEsperaDesafioNaFila(nonce) {
+  if (desafioFilaTimer) clearInterval(desafioFilaTimer);
+  const statusEl = $('#gaQueueStatus');
+  if (statusEl) {
+    statusEl.hidden = false;
+    statusEl.textContent = 'Aguardando prova da carteira via fila cifrada...';
+  }
+  const tInicio = Date.now();
+  desafioFilaTimer = setInterval(async () => {
+    if (!ses || Date.now() - tInicio > 600000) { // 10 min
+      clearInterval(desafioFilaTimer);
+      desafioFilaTimer = null;
+      if (statusEl) statusEl.textContent = 'Tempo limite da fila encerrado.';
+      return;
+    }
+    try {
+      const resp = await buscarEmissao(nonce);
+      if (resp && resp.length > 0) {
+        clearInterval(desafioFilaTimer);
+        desafioFilaTimer = null;
+        $('#gaPT').value = resp[0];
+        if (statusEl) statusEl.textContent = 'Prova recebida automaticamente da carteira!';
+        toast('Prova recebida automaticamente via fila cifrada!');
+        await $('#gaGo').onclick();
+      }
+    } catch (_) {}
+  }, 4000);
+}
+
+$('#gaAutoWait').onclick=()=>{
+  const ch = st.challenges[st.challenges.length - 1];
+  if (!ch) return toast('Gere um desafio primeiro.', true);
+  iniciarEsperaDesafioNaFila(ch.nonce);
+  toast('Monitorando fila Firestore...');
+};
+
 $('#gaChalC').onclick=()=>copy($('#gaChalT').value,'Desafio copiado');
 async function checkProva(tok){
   const checks=[],add=(ok,label,detail)=>checks.push({ok,label,detail});
   let vp;
-  try{vp=await verifyJWT(tok)}catch(e){add(false,'Formato',esc(e.message));return{checks}}
+  try{vp=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){add(false,'Formato',esc(e.message));return{checks}}
   if(vp.header.typ!=='vp+jwt'){
     add(false,'Formato',vp.payload.vc?'Isto é um crachá sozinho, sem prova. Peça à pessoa para responder a um desafio da portaria.':'Isto não é uma prova da carteira.');
     return{checks};
@@ -2423,7 +2550,7 @@ async function checkProva(tok){
   const vcTok=p.vp&&p.vp.verifiableCredential&&p.vp.verifiableCredential[0];
   if(!vcTok){add(false,'Crachá','A prova não contém crachá.');return{checks,ch}}
   let vc;
-  try{vc=await verifyJWT(vcTok,'vc+jwt')}catch(e){add(false,'Crachá',esc(e.message));return{checks,ch}}
+  try{vc=await verifyJWT(vcTok,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){add(false,'Crachá',esc(e.message));return{checks,ch}}
   const q=vc.payload,cs=(q.vc&&q.vc.credentialSubject)||{};
   if(vcType(q)!=='BadgeCredential'){add(false,'Crachá',`Veio ${esc(vcLabel(vcType(q)))}, e não um crachá.`);return{checks,ch}}
   const meu=minhas().includes(vc.did);
