@@ -1,0 +1,13 @@
+{
+  "name": "identidade-soberana-systekna",
+  "version": "1.2.2",
+  "private": true,
+  "description": "Identidade Soberana Systekna — Carteira, Governança e Serviços",
+  "scripts": {
+    "build": "npm --prefix compartilhado run build",
+    "build:check": "npm --prefix compartilhado run build:check",
+    "test": "npm --prefix compartilhado test",
+    "test:e2e": "npm --prefix compartilhado run test:e2e",
+    "icones": "npm --prefix compartilhado run icones"
+  }
+}

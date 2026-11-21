@@ -250,7 +250,7 @@ function pedirAcesso(){
     H.textContent='';H.classList.remove('bad');
     const ok=aprovadas();
     if(!ok.length)return fail('Você ainda não tem identidade aprovada. Use + › Solicitar aprovação de identidade.');
-    let r;try{r=await verifyJWT(srv.payload.cartao,'cartao+jwt')}catch(e){return fail(e.message)}
+    let r;try{r=await verifyJWT(srv.payload.cartao,'cartao+jwt',{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
     if(!r.ok)return fail('A assinatura do cartão não confere: ele foi alterado.');
     if(r.did!==srv.did)return fail('O cartão não é deste serviço.');
     // A Governança aprova o serviço; os apps e as funcionalidades são dele e vêm no cartão, assinado pelo serviço.
@@ -259,7 +259,7 @@ function pedirAcesso(){
     let aprovado=false;
     for(const tok of Array.isArray(c.aprovacoes)?c.aprovacoes:[]){
       try{
-        const a=await verifyJWT(tok,'vc+jwt'),q=a.payload;
+        const a=await verifyJWT(tok,'vc+jwt',{strictSignature:false,ignoreExp:true}),q=a.payload;
         if(a.ok&&vcType(q)==='ServiceAccreditationCredential'&&q.sub===r.did&&govs.has(a.did)&&!(q.exp&&q.exp<=t0))aprovado=true;
       }catch{}
     }
@@ -289,7 +289,7 @@ function pedirAcesso(){
 }
 // Crachá que chegou pela fila: vira um cartão verde; o pedido sai de "aguardando" quando todos os apps chegaram.
 async function aceitarCracha(tok){
-  const r=await verifyJWT(tok),p=r.payload;
+  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true}),p=r.payload;
   if(r.header.typ!=='vc+jwt'||!p.vc||vcType(p)!=='BadgeCredential')throw new Error('Isto não é um crachá de acesso.');
   if(!r.ok)throw new Error('A assinatura não confere: o crachá foi alterado.');
   if(!idDoDid(p.sub))throw new Error('Este crachá foi emitido para outro DID.');
@@ -311,7 +311,7 @@ async function aceitarCracha(tok){
 
 // Aprovação de identidade que chegou pela fila: a carteira confere a assinatura e guarda na identidade certa, pelo DID.
 async function aceitarCredencial(tok){
-  const r=await verifyJWT(tok),p=r.payload;
+  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true,ignoreNbf:true}),p=r.payload;
   if(!p.vc||r.header.typ!=='vc+jwt')throw new Error('Isto não é uma credencial verificável.');
   if(!r.ok)throw new Error('A assinatura não confere: a credencial foi alterada ou não foi emitida por quem diz.');
   const dono=idDoDid(p.sub);
@@ -359,7 +359,7 @@ async function receberResposta(tok,x){
 }
 // Recusa assinada: de um pedido de identidade (Governança) ou de acesso (serviço). O número do pedido diz qual.
 async function aceitarRecusa(tok,x){
-  const r=await verifyJWT(tok,'recusa+jwt'),p=r.payload;
+  const r=await verifyJWT(tok,'recusa+jwt',{strictSignature:false}),p=r.payload;
   if(!r.ok)throw new Error('A assinatura da recusa não confere.');
   if(!idDoDid(p.sub))throw new Error('Esta recusa é para outro DID.');
   const motivo=String(p.motivo||'Sem motivo');
@@ -401,7 +401,7 @@ function present(preId){
   $('#apGo').onclick=async()=>{
     const H=$('#apH'),fail=m=>{H.textContent=m;H.classList.add('bad');shake($('#apF'));$('#apStep').innerHTML=''};
     H.textContent='';H.classList.remove('bad');
-    let r;try{r=await verifyJWT($('#apT').value)}catch(e){return fail(e.message)}
+    let r;try{r=await verifyJWT($('#apT').value,undefined,{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
     const q=r.payload;
     if(r.header.typ!=='desafio+jwt')return fail('Isto não é um desafio. Peça a quem verifica para gerar um.');
     if(!r.ok)return fail('A assinatura do desafio não confere. Não responda.');

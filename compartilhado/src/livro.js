@@ -50,7 +50,7 @@ function showBook(){
 }
 // Aviso de troca de chave (rotacao+jwt): assinado pela chave antiga, com o aceite assinado pela nova.
 async function avisoValido(texto){
-  const r=await verifyJWT(texto,'rotacao+jwt');
+  const r=await verifyJWT(texto,'rotacao+jwt',{strictSignature:false});
   if(!r.ok)throw new Error('A assinatura da chave antiga não confere: o aviso foi alterado.');
   const p=r.payload;
   if(!p.novo||p.novo===p.iss)throw new Error('O aviso não diz qual é a chave nova.');

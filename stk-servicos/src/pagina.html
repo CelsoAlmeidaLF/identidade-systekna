@@ -116,7 +116,7 @@
       <label class="f" style="margin-top:0"><span>App</span><select id="gaApp"></select></label>
       <label class="f"><span>Funcionalidade</span><select id="gaFn"></select></label>
       <button class="btn" id="gaGen">Gerar desafio</button>
-      <div id="gaChal" hidden><label class="f"><span>Desafio, válido por 10 minutos e uma única vez</span><textarea class="mono" id="gaChalT" rows="4" readonly></textarea></label><button class="btn ghost" id="gaChalC">Copiar desafio</button></div>
+      <div id="gaChal" hidden><label class="f"><span>Desafio, válido por 10 minutos e uma única vez</span><textarea class="mono" id="gaChalT" rows="4" readonly></textarea></label><div style="display:flex;gap:8px;margin-top:6px;"><button class="btn ghost" id="gaChalC" style="flex:1;">Copiar desafio</button><button class="btn" id="gaAutoWait" style="flex:1;">Aguardar pela fila (Automático)</button></div><p class="hint" id="gaQueueStatus" style="font-size:12px;color:var(--accent);margin-top:6px;" hidden></p></div>
       <div class="sec-h">Conferir crachá</div>
       <label class="f" id="gaF" style="margin-top:0"><span>Prova da carteira</span><textarea class="mono" id="gaPT" rows="5" spellcheck="false" placeholder="SYSTEKNA:PROVA:…"></textarea></label>
       <button class="btn" id="gaGo">Conferir acesso</button>
@@ -150,7 +150,7 @@
 <!-- @inclui ../../compartilhado/src/recuperacao.js -->
 <!-- @inclui ../../compartilhado/src/filas.js -->
 <!-- @inclui ../../compartilhado/src/livro.js -->
-<!-- @inclui app.js -->
+<!-- @inclui program.js -->
 </script>
 </body>
 </html>

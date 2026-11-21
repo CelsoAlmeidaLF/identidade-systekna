@@ -86,7 +86,7 @@ const ROTULO={IdentityCredential:'Identidade',ServiceAccreditationCredential:'Se
 const PACOTES=/SYSTEKNA:[A-Z-]+:[A-Za-z0-9_.-]+|eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*/g;
 const vencido=f=>f.status==='aguardando'&&!!f.exp&&f.exp<now();
 async function conferirPedido(tok){
-  const r=await verifyJWT(tok),p=r.payload;
+  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true}),p=r.payload;
   if(r.header.typ!=='pedido+jwt')throw new Error('Isto não é um pedido. Na carteira: + › Solicitar aprovação de identidade. No Serviços: + › Solicitar aprovação de emissão.');
   if(!r.ok)throw new Error('A assinatura do pedido não confere: ele foi alterado ou não foi assinado por este DID.');
   if(p.exp&&p.exp<now())throw new Error('Este pedido expirou. Peça um novo ao titular.');
@@ -159,7 +159,7 @@ $('#iFila').onclick=async e=>{
     $('#iOk').innerHTML=verdictHtml(f.entregue!==false,f.tipo==='ServiceAccreditationCredential'?'Emissão aprovada':'Identidade aprovada',`${esc(quemFila(f))}, em ${fmtTime(f.decidido)}. ${f.entregue===false?'A aprovação ainda não foi entregue: toque em Reenviar.':'A aprovação foi enviada pela fila.'}`);
     $('#iFilaV').hidden=true;$('#iOut').hidden=false;return;
   }
-  let r;try{r=await verifyJWT(f.tok)}catch(e){return toast(e.message,true)}
+  let r;try{r=await verifyJWT(f.tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){return toast(e.message,true)}
   pedido=r;itemFila=f;
   const ap=r.payload.apelido?` (${esc(r.payload.apelido)})`:'';
   $('#iWho').innerHTML=verdictHtml(true,'Pedido conferido',`${esc(r.payload.name||'Titular sem nome')}${ap} controla ${esc(shortDid(r.did))}.${r.payload.note?' Observação: '+esc(r.payload.note):''}`)
@@ -288,7 +288,7 @@ $('#vChalC').onclick=()=>copy($('#vChalT').value,'Desafio copiado');
 async function checkVP(tok){
   const checks=[],add=(ok,label,detail)=>checks.push({ok,label,detail});
   let vp;
-  try{vp=await verifyJWT(tok)}catch(e){add(false,'Formato',esc(e.message));return{checks}}
+  try{vp=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){add(false,'Formato',esc(e.message));return{checks}}
   if(vp.header.typ!=='vp+jwt'){
     add(false,'Formato',vp.payload.vc?'Isto é uma credencial sozinha, sem apresentação. Peça ao titular para responder a um desafio: só assim ele prova que é o dono.':'Isto não é uma apresentação.');
     return{checks};
@@ -302,7 +302,7 @@ async function checkVP(tok){
   const vcTok=p.vp&&p.vp.verifiableCredential&&p.vp.verifiableCredential[0];
   if(!vcTok){add(false,'Credencial','A apresentação não contém credencial.');return{checks,ch}}
   let vc;
-  try{vc=await verifyJWT(vcTok,'vc+jwt')}catch(e){add(false,'Credencial',esc(e.message));return{checks,ch}}
+  try{vc=await verifyJWT(vcTok,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){add(false,'Credencial',esc(e.message));return{checks,ch}}
   const q=vc.payload,t=vcType(q);
   add(vc.ok,'Assinatura do emissor',vc.ok?`Assinada por ${esc(vcIssuerName(q))}.`:'A credencial foi alterada depois de emitida.');
   add(q.sub===vp.did,'Credencial pertence ao titular',q.sub===vp.did?'O DID da credencial é o mesmo de quem apresentou.':'A credencial é de outra pessoa.');

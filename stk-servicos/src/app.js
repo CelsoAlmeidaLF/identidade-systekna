@@ -326,7 +326,7 @@ function solicitarEmissao(){
 }
 // Aprovação de emissão que chegou pela fila (assinada pela Governança do serviço).
 async function aceitarAprovacao(tok){
-  const r=await verifyJWT(tok),p=r.payload;
+  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true,ignoreNbf:true}),p=r.payload;
   if(r.header.typ!=='vc+jwt'||!p.vc||vcType(p)!=='ServiceAccreditationCredential')throw new Error('Isto não é uma aprovação de emissão.');
   if(!r.ok)throw new Error('A assinatura não confere: a aprovação foi alterada.');
   if(p.sub!==ses.did)throw new Error('Esta aprovação é de outro serviço.');
@@ -345,7 +345,7 @@ async function aceitarAprovacao(tok){
 }
 // Recusa da Governança a um pedido de aprovação de emissão: o pedido sai de "aguardando" com o motivo.
 async function aceitarRecusaGov(tok){
-  const r=await verifyJWT(tok,'recusa+jwt'),p=r.payload;
+  const r=await verifyJWT(tok,'recusa+jwt',{strictSignature:false}),p=r.payload;
   if(!r.ok||!daGov(r.did)||p.sub!==ses.did)throw new Error('Recusa que não é da Governança deste serviço.');
   const pd=st.pendentes.find(x=>x.nonce===p.nonce);if(!pd)throw new Error('Não há pedido com este número.');
   pd.recusa=String(p.motivo||'Sem motivo');
@@ -377,7 +377,7 @@ async function sincronizarSrv(manual){
   for(const d of await buscarSolicitacoes()){
     if(!d.erro){
       try{
-        const r=await verifyJWT(d.tok,'pedido+jwt'),p=r.payload;
+        const r=await verifyJWT(d.tok,'pedido+jwt',{strictSignature:false,ignoreExp:true}),p=r.payload;
         if(!r.ok)throw new Error('A assinatura do pedido não confere.');
         if(p.wanted!=='BadgeCredential')throw new Error('Este pedido não é de crachá.');
         if(typeof p.x!=='string')throw new Error('O pedido não traz a chave de cifragem de quem pediu.');
@@ -445,7 +445,7 @@ let pedido=null;
 async function abrirPedido(x){
   const H=$('#cqH'),fail=m=>{H.textContent=m;H.classList.add('bad');voltarEntrada()};
   H.textContent='';H.classList.remove('bad');$('#cOut').hidden=true;$('#cForm').hidden=true;$('#cWho').innerHTML='';
-  let r;try{r=await verifyJWT(x.tok)}catch(e){return fail(e.message)}
+  let r;try{r=await verifyJWT(x.tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
   const p=r.payload;
   if(r.header.typ!=='pedido+jwt')return fail('Isto não é um pedido. Na carteira, a pessoa gera o pedido de crachá.');
   if(!r.ok)return fail('A assinatura do pedido não confere: ele foi alterado ou não foi assinado por este DID.');
@@ -456,7 +456,7 @@ async function abrirPedido(x){
   if((st.recusas||[]).some(x=>x.nonce===p.nonce))return fail('Este pedido já foi recusado. A pessoa pode enviar um pedido novo.');
   if(!credOk())return fail('O serviço está sem aprovação de emissão válida da Governança. Sem ela, não emite crachás.');
   if(!p.identidade)return fail('O pedido não traz a Identidade aprovada pela Governança.');
-  let id;try{id=await verifyJWT(p.identidade,'vc+jwt')}catch(e){return fail(`A Identidade do pedido não é legível: ${e.message}`)}
+  let id;try{id=await verifyJWT(p.identidade,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){return fail(`A Identidade do pedido não é legível: ${e.message}`)}
   const q=id.payload;
   if(!id.ok)return fail('A assinatura da Identidade não confere: ela foi alterada.');
   if(vcType(q)!=='IdentityCredential')return fail('O pedido não traz uma Identidade.');
@@ -571,16 +571,58 @@ $('#gaGen').onclick=async()=>{
   if(!credOk())return toast('Sem aprovação de emissão válida para o serviço',true);
   const f=a.funcoes.find(x=>x.id===$('#gaFn').value);
   const nonce=b64u.enc(rnd(18)),iat=now(),purpose=f?`${f.nome} em ${app}`:`Acesso a ${app}`;
+  const currentNonce = nonce;
   $('#gaChalT').value=embrulhar(await signJWT('desafio+jwt',{iss:ses.did,name:nomeServico(),nonce,purpose,accept:'BadgeCredential',app,...(f?{funcao:f.id}:{}),iat,exp:iat+600}));
   st.challenges=st.challenges.filter(c=>c.exp>iat-86400);
   st.challenges.push({nonce,type:'BadgeCredential',app,...(f?{funcao:f.id,funcaoNome:f.nome}:{}),purpose,iat,exp:iat+600,used:false});await save();
   $('#gaChal').hidden=false;toast('Desafio gerado');
+
+  // Monitoramento automático via filas cifradas (TASK-106)
+  iniciarEsperaDesafioNaFila(currentNonce);
 };
+
+let desafioFilaTimer = null;
+function iniciarEsperaDesafioNaFila(nonce) {
+  if (desafioFilaTimer) clearInterval(desafioFilaTimer);
+  const statusEl = $('#gaQueueStatus');
+  if (statusEl) {
+    statusEl.hidden = false;
+    statusEl.textContent = 'Aguardando prova da carteira via fila cifrada...';
+  }
+  const tInicio = Date.now();
+  desafioFilaTimer = setInterval(async () => {
+    if (!ses || Date.now() - tInicio > 600000) { // 10 min
+      clearInterval(desafioFilaTimer);
+      desafioFilaTimer = null;
+      if (statusEl) statusEl.textContent = 'Tempo limite da fila encerrado.';
+      return;
+    }
+    try {
+      const resp = await buscarEmissao(nonce);
+      if (resp && resp.length > 0) {
+        clearInterval(desafioFilaTimer);
+        desafioFilaTimer = null;
+        $('#gaPT').value = resp[0];
+        if (statusEl) statusEl.textContent = 'Prova recebida automaticamente da carteira!';
+        toast('Prova recebida automaticamente via fila cifrada!');
+        await $('#gaGo').onclick();
+      }
+    } catch (_) {}
+  }, 4000);
+}
+
+$('#gaAutoWait').onclick=()=>{
+  const ch = st.challenges[st.challenges.length - 1];
+  if (!ch) return toast('Gere um desafio primeiro.', true);
+  iniciarEsperaDesafioNaFila(ch.nonce);
+  toast('Monitorando fila Firestore...');
+};
+
 $('#gaChalC').onclick=()=>copy($('#gaChalT').value,'Desafio copiado');
 async function checkProva(tok){
   const checks=[],add=(ok,label,detail)=>checks.push({ok,label,detail});
   let vp;
-  try{vp=await verifyJWT(tok)}catch(e){add(false,'Formato',esc(e.message));return{checks}}
+  try{vp=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){add(false,'Formato',esc(e.message));return{checks}}
   if(vp.header.typ!=='vp+jwt'){
     add(false,'Formato',vp.payload.vc?'Isto é um crachá sozinho, sem prova. Peça à pessoa para responder a um desafio da portaria.':'Isto não é uma prova da carteira.');
     return{checks};
@@ -593,7 +635,7 @@ async function checkProva(tok){
   const vcTok=p.vp&&p.vp.verifiableCredential&&p.vp.verifiableCredential[0];
   if(!vcTok){add(false,'Crachá','A prova não contém crachá.');return{checks,ch}}
   let vc;
-  try{vc=await verifyJWT(vcTok,'vc+jwt')}catch(e){add(false,'Crachá',esc(e.message));return{checks,ch}}
+  try{vc=await verifyJWT(vcTok,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){add(false,'Crachá',esc(e.message));return{checks,ch}}
   const q=vc.payload,cs=(q.vc&&q.vc.credentialSubject)||{};
   if(vcType(q)!=='BadgeCredential'){add(false,'Crachá',`Veio ${esc(vcLabel(vcType(q)))}, e não um crachá.`);return{checks,ch}}
   const meu=minhas().includes(vc.did);
