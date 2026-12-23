@@ -82,7 +82,7 @@ async function ultimoPedidoPara(page) {
  * menu e espera ela terminar: pelo clique, a busca continuaria depois de a folha fechar.
  */
 async function buscarRespostas(page) {
-  await page.evaluate(() => buscarAgora());
+  await page.evaluate(() => ApresentadorPrincipalCarteira.BuscarRespostasAgora());
 }
 
 /**
@@ -92,8 +92,8 @@ async function buscarRespostas(page) {
 async function entregarNaCarteira(page, tok) {
   await buscarRespostas(page);
   const jti = payloadDe(tok.replace(/^SYSTEKNA:[A-Z-]*:/, '')).jti;
-  if (jti && await page.evaluate(j => creds().some(c => c.data.jti === j), jti)) return 'Credencial guardada';
-  return page.evaluate(async t => { try { return await receberResposta(t, null); } catch (e) { return e.message; } finally { renderCreds(); } }, tok);
+  if (jti && await page.evaluate(j => ContainerPrincipalCarteira.ServicoIdentidades.ObterCredenciais().some(c => c.data.jti === j), jti)) return 'Credencial guardada';
+  return page.evaluate(async t => { try { return await ContainerPrincipalCarteira.SincronizarFilas.ProcessarResposta(t, null); } catch (e) { return e.message; } finally { ApresentadorPrincipalCarteira.RenderizarCredenciais(); } }, tok);
 }
 
 /** Entra pelo caminho "Recuperar com 12 palavras" e cria o PIN. */
@@ -151,10 +151,10 @@ async function receberPedido(page, tok) {
   if (await page.locator('#iForm').isVisible()) await page.click('#iBack');
   const nonce = payloadDe(tok.replace(/^SYSTEKNA:[A-Z-]*:/, '')).nonce;
   const naLista = () => page.evaluate(n => !!(st.fila || []).find(f => f.nonce === n && f.status === 'aguardando'), nonce);
-  await page.evaluate(() => sincronizarGov(true));
+  await page.evaluate(() => ApresentadorPrincipalGovernanca.SincronizarFila(true));
   if (!nonce || !await naLista()) {
     await page.evaluate(async t => { try { await enviarSolicitacao({ did: ses.did, x: ses.xMb }, t, b64u.enc(rnd(16))); } catch {} }, tok);
-    await page.evaluate(() => sincronizarGov(true));
+    await page.evaluate(() => ApresentadorPrincipalGovernanca.SincronizarFila(true));
   }
   if (!nonce || !await naLista()) return false;
   await page.click('#iSeg [data-f="aguardando"]');

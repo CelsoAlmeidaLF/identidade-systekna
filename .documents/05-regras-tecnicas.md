@@ -7,7 +7,7 @@
 | RT-01 | Código-fonte em `<projeto>/src/` (`stk-carteira`, `stk-governanca`, `stk-servicos`) e `compartilhado/src/`; testes em `<projeto>/tests/`. `carteira-`, `governanca-` e `servicos-systekna.html` são gerados na raiz por `npm run build` (rodado dentro de `compartilhado/`) e commitados juntos |
 | RT-02 | Inclusão por `<!-- @inclui caminho -->`; cada página tem exatamente 1 `<script>` inline, com o hash na CSP |
 | RT-03 | Nada carregado de fora do site; sem `eval`, sem handler inline |
-| RT-04 | Ordem do script: `compartilhado/src/nucleo.js` → `compartilhado/src/recuperacao.js` → `compartilhado/src/livro.js` (Governança e Serviços) → `<projeto>/src/app.js` |
+| RT-04 | Ordem do script: `compartilhado/src/nucleo.js` → `compartilhado/src/recuperacao.js` → `compartilhado/src/livro.js` (Governança e Serviços) → `compartilhado/src/architecture/` → `<projeto>/src/` domain, application, infrastructure, presentation → `program.js` (lista em `src/index.html`) |
 | RT-05 | A versão vem do `package.json`; o build grava `systekna-<versão>` no `sw.js`; `build:check` acusa diferença |
 | RT-06 | Toda publicação sobe a versão (`npm version x.y.z --no-git-tag-version` + `npm run build`) |
 

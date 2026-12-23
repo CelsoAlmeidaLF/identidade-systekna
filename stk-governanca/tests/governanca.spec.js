@@ -78,7 +78,7 @@ test.describe('envelope SYSTEKNA:<TIPO>:<JWT>', () => {
 
     expect(await entregarNaCarteira(carteira, aprovacao)).toBe('Credencial guardada');
     // A carteira guarda o JWT sem o envelope: é ele que vai dentro da prova.
-    expect(await carteira.evaluate(() => creds()[0].data.jwt)).toMatch(/^ey/);
+    expect(await carteira.evaluate(() => ContainerPrincipalCarteira.ServicoIdentidades.ObterCredenciais()[0].data.jwt)).toMatch(/^ey/);
 
     await aba(gov, 'vVerify');
     await gov.selectOption('#vType', 'IdentityCredential');
@@ -159,7 +159,7 @@ test.describe('aprovação de emissão de serviços (0.22: só o serviço, sem a
 
   test('a aprovação de emissão leva só o serviço', async () => {
     const antes = (await registro()).length;
-    const erro = await gov.evaluate(d => issue(d, 'ServiceAccreditationCredential', { servico: 'X', papel: 'admin' }, 365, 'X', `n-${Math.random()}`).then(() => null, e => e.message), didServico);
+    const erro = await gov.evaluate(d => ApresentadorPrincipalGovernanca.EmitirCredencial(d, 'ServiceAccreditationCredential', { servico: 'X', papel: 'admin' }, 365, 'X', `n-${Math.random()}`).then(() => null, e => e.message), didServico);
     expect(erro).toBe('O credenciamento leva só servico. Tire o campo “papel”.');
     expect((await registro()).length).toBe(antes);
   });

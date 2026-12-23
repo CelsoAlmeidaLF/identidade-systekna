@@ -114,16 +114,16 @@ test('cancelar um pedido aguardando tira o pedido da fila da Governança', async
 
 test('pedido sem resposta depois de 7 dias (ou de antes da 1.2, sem número) vence e volta para a lista', async () => {
   const n = await carteira.evaluate(async () => {
-    const x = identidades().find(i => i.nome === 'Paulo Cancela');
-    await guardarPerfil(x.n, { pedido: { at: Date.now() - 8 * 86400 * 1000, nome: x.nome, nonce: 'antigo-0000000000000', gov: 'did:key:z6Mkx' } });
-    renderCreds();
-    return x.n;
+    const x = ContainerPrincipalCarteira.ServicoIdentidades.ObterIdentidades().find(i => i.Nome === 'Paulo Cancela');
+    await ContainerPrincipalCarteira.ServicoIdentidades.GuardarPerfil(x.Numero, { pedido: { at: Date.now() - 8 * 86400 * 1000, nome: x.Nome, nonce: 'antigo-0000000000000', gov: 'did:key:z6Mkx' } });
+    ApresentadorPrincipalCarteira.RenderizarCredenciais();
+    return x.Numero;
   });
   await expect(carteira.locator(`#cList [data-idpend="${n}"] .pill`)).toHaveText('Pedido vencido: peça de novo');
   expect(await listaDoSolicitar()).toContain('Paulo Cancela');
-  await carteira.evaluate(async n => { await guardarPerfil(n, { pedido: { at: Date.now(), nome: 'Paulo Cancela' } }); renderCreds(); }, n);
+  await carteira.evaluate(async n => { await ContainerPrincipalCarteira.ServicoIdentidades.GuardarPerfil(n, { pedido: { at: Date.now(), nome: 'Paulo Cancela' } }); ApresentadorPrincipalCarteira.RenderizarCredenciais(); }, n);
   await expect(carteira.locator(`#cList [data-idpend="${n}"] .pill`)).toHaveText('Pedido vencido: peça de novo');
-  await carteira.evaluate(async n => { await guardarPerfil(n, { pedido: null }); renderCreds(); }, n);
+  await carteira.evaluate(async n => { await ContainerPrincipalCarteira.ServicoIdentidades.GuardarPerfil(n, { pedido: null }); ApresentadorPrincipalCarteira.RenderizarCredenciais(); }, n);
 });
 
 test('Governança desativada (troca de chave ou apagar tudo) sai da lista; a mais recente vem primeiro', async ({ browser }) => {

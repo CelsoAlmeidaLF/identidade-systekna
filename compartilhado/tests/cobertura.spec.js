@@ -65,7 +65,7 @@ async function acaoCarteira(acao) {
 
 /** Entrega à conferência da carteira (a mesma que a fila usa) e devolve a mensagem dela. */
 async function receberNaCarteira(token) {
-  const m = await carteira.evaluate(async t => { try { return await receberResposta(t, null); } catch (e) { return e.message; } finally { renderCreds(); } }, token);
+  const m = await carteira.evaluate(async t => { try { return await ContainerPrincipalCarteira.SincronizarFilas.ProcessarResposta(t, null); } catch (e) { return e.message; } finally { ApresentadorPrincipalCarteira.RenderizarCredenciais(); } }, token);
   carteira.__msg = m;
   return m;
 }

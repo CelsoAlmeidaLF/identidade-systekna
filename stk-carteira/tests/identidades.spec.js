@@ -37,7 +37,7 @@ async function solicitar(n, { nome, perfil, rotulo } = {}) {
   return tok;
 }
 
-const identidades = () => carteira.evaluate(() => identidades().map(x => ({ n: x.n, nome: x.nome, perfil: x.perfil, rotulo: x.rotulo, did: x.id.did })));
+const identidades = () => carteira.evaluate(() => ContainerPrincipalCarteira.ServicoIdentidades.ObterIdentidades().map(x => ({ n: x.Numero, nome: x.Nome, perfil: x.Perfil, rotulo: x.Rotulo, did: x.IdentidadeCriptografica.did })));
 
 test.beforeAll(async ({ browser }) => {
   [carteira, gov] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
@@ -184,7 +184,7 @@ test('as identidades continuam depois de bloquear e voltam pelo backup', async (
   await outro.fill('#riT', backup);
   await outro.click('#riGo');
   await expect(toast(outro)).toContainText('restaurad');
-  expect(await outro.evaluate(() => identidades().map(x => [x.n, x.perfil, x.id.did]))).toEqual(antes.map(x => [x.n, x.perfil, x.did]));
+  expect(await outro.evaluate(() => ContainerPrincipalCarteira.ServicoIdentidades.ObterIdentidades().map(x => [x.Numero, x.Perfil, x.IdentidadeCriptografica.did]))).toEqual(antes.map(x => [x.n, x.perfil, x.did]));
   await outro.context().close();
 });
 
@@ -194,11 +194,11 @@ test('identidades criadas na 0.17.0 viram nome + perfil, com o mesmo DID', async
   await preparar(page, 'carteira-systekna.html', WORDS.carteira);
   await page.evaluate(async () => {
     const t = Date.now();
-    await saveItem({ type: 'perfil', n: 1, apelido: 'Profissional', pedido: { at: t, nome: 'Ana' }, created: t, updated: t });
-    await saveItem({ type: 'perfil', n: 2, apelido: 'Associação', pedido: null, created: t, updated: t });
+    await ApresentadorPrincipalCarteira.SalvarItem({ type: 'perfil', n: 1, apelido: 'Profissional', pedido: { at: t, nome: 'Ana' }, created: t, updated: t });
+    await ApresentadorPrincipalCarteira.SalvarItem({ type: 'perfil', n: 2, apelido: 'Associação', pedido: null, created: t, updated: t });
   });
   await bloquearEDesbloquear(page);
-  const ids = await page.evaluate(() => identidades().map(x => [x.n, x.nome, x.perfil, x.rotulo]));
+  const ids = await page.evaluate(() => ContainerPrincipalCarteira.ServicoIdentidades.ObterIdentidades().map(x => [x.Numero, x.Nome, x.Perfil, x.Rotulo]));
   expect(ids).toEqual([[0, '', 'identidade', ''], [1, 'Ana', 'profissional', ''], [2, '', 'personalizada', 'Associação']]);
   await page.context().close();
 });

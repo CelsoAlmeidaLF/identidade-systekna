@@ -41,7 +41,7 @@ async function pedidoDeCracha(apps, extra = {}) {
     iss: didCarteira, sub: didCarteira, aud: didSrv, name: 'Maria Teste', wanted: 'BadgeCredential', apps,
     identidade, note: '', x: await carteira.evaluate(() => ses.xMb), nonce: `cracha-${Math.random()}`, iat, exp: iat + 7 * DIA, ...extra,
   };
-  await carteira.evaluate(x => saveItem({ type: 'acesso', nonce: x.nonce, servico: 'Academia Boa Forma', srvDid: x.aud, apps: x.apps, did: x.sub, perfil: 'Identidade', status: 'aguardando', at: Date.now() }), p);
+  await carteira.evaluate(x => ApresentadorPrincipalCarteira.SalvarItem({ type: 'acesso', nonce: x.nonce, servico: 'Academia Boa Forma', srvDid: x.aud, apps: x.apps, did: x.sub, perfil: 'Identidade', status: 'aguardando', at: Date.now() }), p);
   return assinar(carteira, 'pedido+jwt', p);
 }
 
@@ -84,7 +84,7 @@ async function provaPelaCarteira(desafio, jti) {
   await carteira.click('#dockShow');
   await carteira.fill('#apT', desafio);
   await carteira.click('#apGo');
-  const id = await carteira.evaluate(j => creds().find(c => c.data.jti === j).rec.id, jti);
+  const id = await carteira.evaluate(j => ContainerPrincipalCarteira.ServicoIdentidades.ObterCredenciais().find(c => c.data.jti === j).rec.id, jti);
   await carteira.click(`#apC [data-pk="${id}"]`);
   await carteira.click('#apSign');
   const prova = await carteira.inputValue('#apJ');
@@ -121,7 +121,7 @@ test.beforeAll(async ({ browser }) => {
   await gov.click('#iGo');
   await expect(gov.locator('#iOk')).toContainText('Identidade aprovada');
   expect(await entregarNaCarteira(carteira, await gov.inputValue('#iJwt'))).toBe('Credencial guardada');
-  identidade = await carteira.evaluate(() => creds()[0].data.jwt);
+  identidade = await carteira.evaluate(() => ContainerPrincipalCarteira.ServicoIdentidades.ObterCredenciais()[0].data.jwt);
 });
 
 test.afterAll(async () => {
@@ -268,7 +268,7 @@ test.describe('crachás', () => {
 
   test('a Governança não atende pedido de crachá', async () => {
     const pedido = await pedidoDeCracha(['Portaria'], { aud: didGov });
-    await gov.evaluate(async t => { await enviarSolicitacao({ did: ses.did, x: ses.xMb }, t, b64u.enc(rnd(16))); await sincronizarGov(true); }, pedido);
+    await gov.evaluate(async t => { await enviarSolicitacao({ did: ses.did, x: ses.xMb }, t, b64u.enc(rnd(16))); await ApresentadorPrincipalGovernanca.SincronizarFila(true); }, pedido);
     await expect(gov.locator('#iqRes')).toContainText('Este é um pedido de crachá. Ele vai para o serviço que dá o acesso, não para a Governança.');
   });
 });

@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-InYXTmkWc3JMoJEu5nXDZI6sOV2LEbA9xY1BRL0ht/8='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gI/yVjg2cQJNSZzftnC8RTj+scdgrz9mHxMz63Ziqos='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="carteira.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.2.2</p>
+<p class="ver boot" aria-hidden="true">Versão 1.2.3</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.2.2</p>
+    <p class="ver">Versão 1.2.3</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.2.2</p>
+    <p class="ver">Versão 1.2.3</p>
   </div>
 </section>
 
@@ -570,7 +570,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.2.2';
+const APP_VERSION='1.2.3';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -1701,516 +1701,2260 @@ const PEDIDO_VALE=7*86400*1000;
 let filasTimer=null;
 function iniciarFilas(fn){pararFilas();const roda=()=>{if(ses)fn().catch(()=>{})};roda();filasTimer=setInterval(roda,FILAS.intervalo)}
 function pararFilas(){if(filasTimer)clearInterval(filasTimer);filasTimer=null}
-/* ================= cofre (aba Identidade) ================= */
-// Anotações de texto, cada uma cifrada com a chave da carteira (tipo "cofre", AAD = id), como as credenciais.
-// Desde a 0.28 o cofre guarda só anotações (título e texto). Itens de outros tipos criados na 0.26 e na 0.27
-// (senha, cartão, conta, documento) ficam intactos no aparelho e no backup, mas não aparecem.
-const cofreItens=()=>ses.items.filter(i=>i.data.type==='cofre'&&i.data.kind==='anotacao');
-const textoDe=d=>(d.campos&&d.campos.texto)||'';
-let cofreBusca='';
-function renderCofre(){
-  const box=$('#cfL');if(!box||!ses)return;
-  const q=fold(cofreBusca),todos=cofreItens().sort((a,b)=>(b.data.updated||0)-(a.data.updated||0));
-  const lista=q?todos.filter(it=>fold(`${it.data.titulo} ${textoDe(it.data)}`).includes(q)):todos;
-  $('#cfN').textContent=todos.length?`${todos.length} ${todos.length===1?'anotação':'anotações'}`:'';
-  box.innerHTML=lista.length?lista.map(it=>`<button class="tx" data-cf="${esc(it.rec.id)}"><span class="dot">${ic('note')}</span><span class="t"><b>${esc(it.data.titulo)}</b><small>${esc(textoDe(it.data).split('\n')[0].slice(0,70)||'Sem texto')}</small></span>${ic('chev')}</button>`).join('')
-    :`<div class="empty">${todos.length?'Nada encontrado.':'Cofre vazio. Toque em Nova anotação para guardar um texto cifrado.'}</div>`;
-}
-$('#cfBusca').oninput=()=>{cofreBusca=$('#cfBusca').value;renderCofre()};
-$('#cfNovo').onclick=()=>editarCofre();
-$('#cfL').onclick=e=>{const b=e.target.closest('[data-cf]');if(b)verCofre(b.dataset.cf)};
-function verCofre(id){
-  const it=ses.items.find(i=>i.rec.id===id);if(!it)return;
-  const d=it.data;
-  openSheet(`<div class="dhead"><span class="dot">${ic('note')}</span><div><h3>${esc(d.titulo)}</h3><small>Anotação · atualizada em ${fmtDate(d.updated||d.created)}</small></div></div>
-    <div class="list glass flat"><div class="kr"><div class="h"><small>Texto</small><span><button class="mini sm" id="cfCp" aria-label="Copiar texto" data-ic="copy"></button></span></div><div class="v" id="cfTexto" style="white-space:pre-wrap">${esc(textoDe(d))}</div></div></div>
-    <div class="pair mt"><button class="btn ghost" id="cfEd">Editar</button><button class="btn ghost" id="cfDel" style="color:var(--out)">Apagar</button></div>`);
-  $('#cfCp').onclick=()=>copy(textoDe(d),'Texto copiado');
-  $('#cfEd').onclick=()=>editarCofre(id);
-  $('#cfDel').onclick=async()=>{
-    if(!await confirmSheet('Apagar anotação',`${esc(d.titulo)} sai deste aparelho. Se estiver num backup antigo, volta ao restaurar.`,'Apagar',true))return verCofre(id);
-    ses.items=ses.items.filter(i=>i.rec.id!==id);await persistItems();renderCofre();toast('Anotação apagada');
-  };
-}
-function editarCofre(id){
-  const it=id&&ses.items.find(i=>i.rec.id===id),d=it?it.data:null;
-  openSheet(`<h3>${d?'Editar anotação':'Nova anotação'}</h3><p class="sub">Fica cifrada neste aparelho e volta pelo backup. Ninguém mais vê.</p>
-    <label class="f" id="cfTF" style="margin-top:0"><span>Título</span><input id="cfT" value="${esc(d?d.titulo:'')}" autocomplete="off" placeholder="Ex.: Lembretes, Ideias, Endereços"></label>
-    <label class="f" id="cfXF"><span>Texto</span><textarea id="cfX" rows="10" autocomplete="off">${esc(d?textoDe(d):'')}</textarea></label>
-    <p class="hint" id="cfH"></p>
-    <button class="btn" id="cfSalvar">Salvar</button>`);
-  $('#cfSalvar').onclick=async()=>{
-    const H=$('#cfH'),fail=(m,el)=>{H.textContent=m;H.classList.add('bad');shake(el)};
-    const titulo=$('#cfT').value.trim(),texto=$('#cfX').value.replace(/\s+$/,'');
-    if(!titulo)return fail('Dê um título à anotação.',$('#cfTF'));
-    if(!texto.trim())return fail('Escreva o texto da anotação.',$('#cfXF'));
-    const ts=Date.now();
-    await saveItem({type:'cofre',kind:'anotacao',titulo,campos:{texto},created:d?d.created:ts,updated:ts},id);
-    closeSheet();renderCofre();toast(d?'Anotação atualizada':'Anotação guardada');
-  };
-}
-/* ================= serviço ================= */
-// A versão básica guarda só credenciais. Itens de outros tipos (cofre, contatos, emissores confiáveis da versão
-// completa) ficam intactos no aparelho e no backup, mas não aparecem aqui.
-const KEPT_TYPES=['cred','perfil','acesso','cofre'];
-// Tipo "cartao" da versão 0.6 (antigo, sem uso): é apagado ao abrir e ignorado ao restaurar backup.
-const REMOVED_TYPES=['cartao'];
-
-const APP={
-  db:'systekna-carteira',dominio:'',label:'Carteira',dataKeys:['items'],createdMsg:'Carteira criada',autoDefault:3,
-  importHint:'Junta as credenciais do backup às que já estão aqui',
-  howHtml:`<p><b>12 palavras.</b> São 128 bits de aleatoriedade no padrão BIP39. Delas saem, por HKDF, a chave Ed25519 que forma o seu DID e assina, a chave X25519 que recebe mensagens cifradas e a chave AES-256-GCM que cifra a carteira.</p>
-  <p><b>Pedido.</b> Para receber uma credencial, a carteira assina um pedido com a sua chave. O emissor confere essa assinatura e só então sabe que quem pede controla o DID.</p>
-  <p><b>Credencial.</b> É uma afirmação sobre você assinada pela chave do emissor. Ela fica cifrada aqui e não serve sozinha como prova.</p>
-  <p><b>Apresentação.</b> Quem verifica gera um desafio novo. A carteira embrulha a credencial e assina junto com esse desafio. Assim o verificador confere que a credencial é verdadeira e que foi o dono quem apresentou, agora. Uma cópia antiga não passa.</p>
-  <p><b>Filas.</b> Pedidos e respostas passam pelo Firestore, sem copiar e colar: cada pedido vai cifrado para a chave de quem atende e cada resposta volta cifrada para quem pediu. O banco só transporta; quem confere a assinatura é este aparelho. Sem login (prova de conceito): alguém pode gravar lixo na fila, mas não forjar nem ler.</p>
-  <p><b>PIN.</b> Ele só destrava as chaves neste aparelho, em duas camadas: PBKDF2-SHA256 com 600 mil iterações e uma chave do aparelho que o navegador não deixa exportar. Seis dígitos são 1 milhão de combinações, então em produção o PIN deve ser conferido por hardware seguro.</p>`,
-  async load(){
-    ses.items=[];
-    for(const r of (await DB.get('items'))||[]){try{ses.items.push({rec:r,data:await unseal(ses.vaultKey,r,r.id)})}catch{}}
-    const n=ses.items.length;
-    ses.items=ses.items.filter(i=>!REMOVED_TYPES.includes(i.data.type));
-    ses.purged=n-ses.items.length;
-    if(ses.purged)await persistItems();
-    // Identidades extras (Profissional, personalizada) saem das mesmas 12 palavras, com domínio próprio.
-    ses.ids={};
-    for(const it of perfilItens())if(it.data.n>0)ses.ids[it.data.n]=await derivarPerfil(it.data.n);
-  },
-  enter(){if(ses.purged)toast(`${ses.purged} ${ses.purged===1?'cartão antigo removido':'cartões antigos removidos'}`);renderId();renderCofre();mountCommonSettings($('#commonSet'));setView('vCreds');iniciarFilas(sincronizar)},
-  onView(v){if(v==='vCreds')renderCreds()},
-  onLock(){
-    pararFilas();
-    ['#cList','#mOpenOut','#cfL'].forEach(s=>$(s).innerHTML='');
-    ['#mSealed','#mText','#mIn','#mTo','#cfBusca'].forEach(s=>$(s).value='');cofreBusca='';
-    $('#mSealOut').hidden=true;
-  },
-  exportData:async()=>(await DB.get('items'))||[],
-  async importData(recs){
-    let n=0,k=0;
-    for(const r of recs||[]){try{const d=await unseal(ses.vaultKey,r,r.id);if(REMOVED_TYPES.includes(d.type))continue;const i=ses.items.findIndex(x=>x.rec.id===r.id);if(i>=0)ses.items[i]={rec:r,data:d};else ses.items.push({rec:r,data:d});if(d.type==='cofre'){if(d.kind==='anotacao')k++}else if(KEPT_TYPES.includes(d.type))n++}catch{}}
-    for(const it of perfilItens())if(it.data.n>0&&!ses.ids[it.data.n])ses.ids[it.data.n]=await derivarPerfil(it.data.n);
-    await persistItems();renderCreds();renderCofre();
-    return `${n} ${n===1?'credencial restaurada':'credenciais restauradas'}${k?` e ${k} ${k===1?'anotação':'anotações'} do cofre`:''}`;
+/* ================= Domain Layer: Padronização de Eventos (Observer Pattern) ================= */
+/**
+ * Evento de Domínio imutável seguindo padrão canônico Systekna.
+ */
+class DomainEvent {
+  constructor(tipo, origem, payload = {}) {
+    if (!tipo || typeof tipo !== 'string') throw new Error('DomainEvent exige tipo válido.');
+    this.id = typeof rnd === 'function' ? b64u.enc(rnd(8)) : String(Date.now());
+    this.tipo = tipo;
+    this.origem = origem;
+    this.payload = Object.freeze({ ...payload });
+    this.ocorridoEmUtc = new Date().toISOString();
+    Object.freeze(this);
   }
-};
-async function persistItems(){await DB.set('items',ses.items.map(i=>i.rec))}
-async function saveItem(data,id){
-  id=id||b64u.enc(rnd(9));
-  const rec={id,...await seal(ses.vaultKey,data,id)};
-  const i=ses.items.findIndex(x=>x.rec.id===id);
-  if(i>=0)ses.items[i]={rec,data};else ses.items.push({rec,data});
-  await persistItems();
-}
-$('#dockAdd').onclick=()=>actionMenu();
-$('#dockShow').onclick=()=>present();
-
-/* ================= identidades ================= */
-// Cada identidade tem nome, perfil (Identidade, Profissional ou Personalizada, com o nome do perfil) e um DID
-// próprio, derivado da semente das 12 palavras pelo número dela: nº 0 é a identidade de sempre (o DID não muda);
-// as outras usam o domínio perfil/<n> no HKDF. Pode haver quantas a pessoa quiser, inclusive do mesmo perfil.
-const PERFIS={identidade:'Identidade',profissional:'Profissional',personalizada:'Personalizada'};
-const perfilItens=()=>ses.items.filter(i=>i.data.type==='perfil');
-const perfilDe=n=>(perfilItens().find(i=>i.data.n===n)||{}).data;
-async function derivarPerfil(n){
-  const seed=await wordsToSeed(await entropyToWords(ses.ent,ses.lang));
-  try{return await deriveIdentity(seed,`perfil/${n}`)}finally{seed.fill(0)}
-}
-const subDe=d=>d.sub||decodeJWT(d.jwt).payload.sub;
-const aprovacaoDe=did=>creds().find(c=>c.data.vtype==='IdentityCredential'&&subDe(c.data)===did);
-// Registros da 0.17.0 (apelido Pessoal/Profissional/outro) viram nome + perfil, com o mesmo número e o mesmo DID.
-function normalizar(d,n,did){
-  const a=did&&aprovacaoDe(did);
-  const nome=d&&d.nome||d&&d.pedido&&d.pedido.nome||(a?credMain(a.data):'');
-  if(d&&d.perfil)return{nome,perfil:d.perfil,rotulo:d.rotulo||''};
-  const ap=d&&d.apelido||'';
-  if(n===0||ap==='Pessoal')return{nome,perfil:'identidade',rotulo:''};
-  if(ap==='Profissional')return{nome,perfil:'profissional',rotulo:''};
-  return{nome,perfil:'personalizada',rotulo:ap};
-}
-const perfilTxt=x=>x.perfil==='personalizada'?`Personalizada: ${x.rotulo}`:PERFIS[x.perfil]||'Identidade';
-function identidades(){
-  const out=[{n:0,id:ses,...normalizar(perfilDe(0),0,ses.did)}];
-  for(const it of perfilItens()){const d=it.data;if(d.n>0&&ses.ids&&ses.ids[d.n])out.push({n:d.n,id:ses.ids[d.n],...normalizar(d,d.n,ses.ids[d.n].did)})}
-  return out.sort((a,b)=>a.n-b.n);
-}
-const idDoDid=did=>identidades().find(x=>x.id.did===did);
-// Pedido em aberto: enviado pela fila, sem resposta e dentro dos 7 dias. Pedidos de antes da 1.2 (sem número)
-// nunca terão resposta pela fila: contam como vencidos.
-const pedidoAberto=ped=>!!ped&&!!ped.nonce&&!ped.recusa&&Date.now()-ped.at<PEDIDO_VALE;
-function estadoId(x){
-  const c=aprovacaoDe(x.id.did),cs=c&&credState(c.data)[0],ped=(perfilDe(x.n)||{}).pedido;
-  if(c&&cs==='ok')return 'aprovada';
-  if(pedidoAberto(ped))return 'aguardando';
-  if(c&&cs==='warn')return 'aprovação perto de vencer';
-  if(ped&&ped.recusa)return 'reprovada: '+ped.recusa;
-  if(c)return 'aprovação vencida';
-  if(ped&&!ped.respondido)return 'pedido vencido';
-  return 'sem aprovação';
-}
-// Só vai para a lista do Solicitar quem ainda não foi validado: aprovadas (mesmo vencidas), reprovadas e aguardando
-// ficam de fora. Entram as sem aprovação e as de pedido vencido (sem resposta em 7 dias).
-const podePedir=x=>['sem aprovação','pedido vencido'].includes(estadoId(x));
-// Cartão pontilhado em Credenciais: identidade aguardando, reprovada ou com pedido vencido.
-const pedidosId=()=>identidades().filter(x=>{const ped=(perfilDe(x.n)||{}).pedido,e=estadoId(x);return ped&&!ped.respondido&&!ped.dispensado&&(e==='aguardando'||e==='pedido vencido'||e.startsWith('reprovada'))});
-const idPendCard=x=>{
-  const ped=perfilDe(x.n).pedido,e=estadoId(x),ab=e==='aguardando';
-  const pill=ab?['warn','Aguardando']:ped.recusa?['no','Reprovada: '+ped.recusa]:['no','Pedido vencido: peça de novo'];
-  return `<div class="glass flat card pend idpend" data-idpend="${x.n}"><div class="kr" style="padding:0"><div class="h"><small>Identidade · ${esc(perfilTxt(x))}</small><span class="pill ${pill[0]}">${esc(pill[1])}</span></div><div class="v">${esc(x.nome||ped.nome||'Sem nome')}</div><div class="v sub" style="margin-top:4px">${esc(shortDid(x.id.did))} · pedido em ${fmtDate(ped.at)}</div><button class="link" data-idcancel="${x.n}" style="margin:6px 0 0;padding:0;font-size:13px">${ab?'Cancelar pedido':'Dispensar'}</button></div></div>`;
-};
-// Cancelar (aguardando) apaga o pedido da fila remota; dispensar só limpa o aviso: a reprovada continua reprovada
-// (fora da lista do Solicitar) e a de pedido vencido pode ser enviada de novo.
-async function cancelarPedidoId(n){
-  const ped=(perfilDe(n)||{}).pedido;if(!ped)return;
-  const ab=pedidoAberto(ped);
-  if(ab&&!await confirmSheet('Cancelar pedido','O pedido sai da fila da Governança. Se ela já tiver aberto o pedido, a resposta não chega mais aqui. Depois você pode pedir de novo.','Cancelar pedido',true))return;
-  if(ab&&ped.nonce)await fsApagar('fila-solicitacao',ped.nonce);
-  await guardarPerfil(n,{pedido:ped.recusa?{...ped,dispensado:true}:null});
-  renderCreds();toast(ab?'Pedido cancelado':'Aviso dispensado');
-}
-async function guardarPerfil(n,mudar){
-  const it=perfilItens().find(i=>i.data.n===n),ts=Date.now();
-  const base=it?it.data:{type:'perfil',n,pedido:null,created:ts};
-  await saveItem({...base,...mudar,updated:ts},it&&it.rec.id);
 }
 
-/* ================= credenciais ================= */
-const creds=()=>ses.items.filter(i=>i.data.type==='cred').sort((a,b)=>b.data.created-a.data.created);
-const CLOCK_SKEW=60;
-// Perto do vencimento: 20% da validade, entre 7 e 30 dias. A credencial ainda vale, mas a carteira avisa.
-const soonWindow=d=>Math.min(30*86400,Math.max(7*86400,.2*(d.exp-(d.iat||d.exp))));
-function credState(d){
-  if(!d.exp)return['ok','Sem validade'];
-  const left=d.exp-now();
-  if(left<=0)return['no','Vencida'];
-  if(left<=soonWindow(d)){const n=Math.ceil(left/86400);return['warn',n===1?'Vence amanhã':`Vence em ${n} dias`]}
-  return['ok','Até '+fmtDate(d.exp*1000)];
-}
-const usable=d=>credState(d)[0]!=='no';
-function credMain(d){
-  const p=decodeJWT(d.jwt).payload,cl=vcClaims(p);
-  return cl.length?fmtVal(cl[0][1]):vcLabel(d.vtype);
-}
-// Cartão: o tipo (na identidade, o perfil: Identidade, Profissional, Personalizada: Clube), o nome, o DID
-// com o botão de copiar e, por último, quem emitiu e a validade. Cada perfil tem a sua cor.
-function credCard(it,asDiv){
-  if(it.data.vtype==='BadgeCredential')return crachaCard(it,asDiv);
-  const d=it.data,[st,stl]=credState(d),tag=asDiv?'div':'button',did=subDe(d);
-  const dono=d.vtype==='IdentityCredential'?idDoDid(did):null,tipo=dono?perfilTxt(dono):vcLabel(d.vtype);
-  return `<${tag} class="cred g-${esc(d.vtype)}${dono?' p-'+esc(dono.perfil):''} ${st==='no'?'dim':''}" ${asDiv?'':`data-cid="${it.rec.id}"`}><div class="r1"><b class="tipo">${esc(tipo)}</b>${ic('badge')}</div><div class="main">${esc(credMain(d))}</div><div class="did"><span class="mono" title="${esc(did)}">${esc(shortDid(did))}</span><span class="cp" role="button" tabindex="0" aria-label="Copiar DID" data-copydid="${esc(did)}">${ic('copy')}</span></div><div class="r3"><span class="emissor">${esc(d.issuerName)}</span><span class="pill on-card">${stl}</span></div></${tag}>`;
-}
-// Cartão próprio do crachá: CRACHÁ: APP, a organização, a cv:key (com copiar), a identidade que o usa e a validade.
-function crachaCard(it,asDiv){
-  const d=it.data,[st,stl]=credState(d),tag=asDiv?'div':'button',p=decodeJWT(d.jwt).payload,cs=(p.vc&&p.vc.credentialSubject)||{};
-  const cv=cvKey(d.jti),dono=idDoDid(subDe(d));
-  return `<${tag} class="cred g-BadgeCredential cracha ${st==='no'?'dim':''}" ${asDiv?'':`data-cid="${it.rec.id}"`}><div class="r1"><b class="tipo">CRACHÁ: APP ${esc(cs.app||'')}</b>${ic('badge')}</div><div class="main">${esc(cs.servico||d.issuerName)}</div><div class="did"><span class="mono cv" title="${esc(cv)}">${esc(cv)}</span><span class="cp" role="button" tabindex="0" aria-label="Copiar cv:key" data-copydid="${esc(cv)}" data-copylabel="cv:key copiada">${ic('copy')}</span></div><div class="r3"><span class="quem">Identidade: ${esc(dono?perfilTxt(dono):shortDid(subDe(d)))}</span><span class="pill on-card">${stl}</span></div></${tag}>`;
-}
-// O botão de copiar fica dentro do cartão: copia a did:key (ou a cv:key) sem abrir a credencial.
-function copiarDidDoCartao(e){
-  const c=e.target.closest('[data-copydid]');if(!c)return false;
-  if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return false;
-  e.preventDefault();e.stopPropagation();copy(c.dataset.copydid,c.dataset.copylabel||'DID copiado');return true;
-}
-// Pedidos de acesso em andamento ou recusados: um cartão pontilhado por pedido, acima das credenciais.
-const acessos=()=>ses.items.filter(i=>i.data.type==='acesso').sort((a,b)=>b.data.at-a.data.at);
-const acessoCard=it=>{const d=it.data,rec=d.status==='recusado';return `<div class="glass flat card pend acesso" data-acesso="${esc(d.nonce)}"><div class="kr" style="padding:0"><div class="h"><small>Acesso a ${esc(d.apps.join(', '))}</small><span class="pill ${rec?'no':'warn'}">${rec?'Recusado: '+esc(d.motivo||''):'Aguardando'}</span></div><div class="v">${esc(d.servico)}</div><div class="v sub" style="margin-top:4px">${esc(d.perfil)} · pedido em ${fmtDate(d.at)}</div></div></div>`};
-function renderCreds(){
-  if(!ses)return;
-  const list=creds(),peds=acessos(),pids=pedidosId();
-  $('#cNote').hidden=!list.length;
-  $('#cList').innerHTML=list.length||peds.length||pids.length?`<div class="creds">${pids.map(idPendCard).join('')}${peds.map(acessoCard).join('')}${list.map(i=>credCard(i)).join('')}</div>`
-    :`<div class="glass flat card"><b>A carteira ainda não tem credenciais</b><ol class="steps">
-      <li><span>Toque em <b>+</b> e escolha <b>Solicitar aprovação de identidade</b>. O pedido é assinado e prova que você controla o DID.</span></li>
-      <li><span>O pedido vai pela fila para a <b>Governança Systekna</b>, que confere e aprova a identidade.</span></li>
-      <li><span>A aprovação volta sozinha pela fila e fica cifrada aqui.</span></li></ol></div>`;
-}
-$('#cList').onclick=e=>{if(copiarDidDoCartao(e))return;const x=e.target.closest('[data-idcancel]');if(x)return cancelarPedidoId(+x.dataset.idcancel);const b=e.target.closest('[data-cid]');if(b)showCred(b.dataset.cid)};
-$('#cList').addEventListener('keydown',e=>{if(e.target.closest('[data-copydid]'))copiarDidDoCartao(e)});
+/**
+ * Catálogo padronizado de eventos do ecossistema Identidade Soberana.
+ */
+const DOMAIN_EVENTS = Object.freeze({
+  SESSAO_CARREGADA: 'sessao.carregada',
+  SESSAO_BLOQUEADA: 'sessao.bloqueada',
+  BACKUP_IMPORTADO: 'backup.importado',
+  IDENTIDADE_DERIVADA: 'identidade.derivada',
+  CREDENCIAL_EMITIDA: 'credencial.emitida',
+  CREDENCIAL_REVOGADA: 'credencial.revogada',
+  ATO_REGISTRADO: 'livro.ato_registrado',
+  FILA_SINCRONIZADA: 'fila.sincronizada',
+  CATALOGO_ATUALIZADO: 'servico.catalogo_atualizado',
+  COFRE_ITEM_SALVO: 'cofre.item_salvo'
+});
 
-function actionMenu(){
-  const row=(k,icn,t,s)=>`<button class="tx" data-act="${k}"><span class="dot">${ic(icn)}</span><span class="t"><b>${t}</b><small>${s}</small></span>${ic('chev')}</button>`;
-  openSheet(`<h3>O que você quer fazer?</h3><div class="list glass flat" style="margin-top:12px">
-    ${row('ask','send','Solicitar aprovação de identidade','Envia o pedido assinado à Governança')}
-    ${row('access','badge','Solicitar acesso a um app','Escolhe o serviço e pede o crachá')}
-    ${row('get','inbox','Buscar respostas','Aprovações, crachás e recusas que chegaram nas filas')}
-    ${row('show','scan','Apresentar credencial','Responde ao desafio de quem verifica')}</div>`);
-  $('#sheetBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;({ask:askCred,get:buscarAgora,access:pedirAcesso,show:()=>present()})[b.dataset.act]()};
-}
+/**
+ * Barramento de Eventos de Domínio (Observer / Pub-Sub Pattern).
+ * Permite desacoplar regras de negócio de efeitos colaterais de UI e auditoria.
+ */
+class DomainEventBus {
+  constructor() {
+    this._assinantes = new Map();
+    this._historico = [];
+    this._limiteHistorico = 100;
+  }
 
-// Solicitar aprovação de identidade à Governança (STK). Passo 1: escolher uma identidade ou criar uma nova
-// (nome, perfil e, na Personalizada, o nome do perfil). Passo 2: o pedido sai assinado pelo DID dela, com o nome
-// e o perfil. A aprovação assinada pela STK leva só o nome (DP-03).
-function askCred(){
-  const ids=identidades().filter(podePedir);let sel=ids.length?ids[0].n:'novo';
-  const opcao=x=>`<button class="choice" data-n="${x.n}" aria-pressed="${x.n===sel}"><span class="rd"></span><span class="t"><b>${esc(x.nome||'Sem nome')} · ${esc(perfilTxt(x))}</b><small>${estadoId(x)} · ${esc(shortDid(x.id.did))}</small></span></button>`;
-  openSheet(`<h3>Solicitar aprovação de identidade</h3><p class="sub">Escolha a identidade ou crie uma nova. Todas saem das suas 12 palavras, cada uma com um DID próprio. As já aprovadas, reprovadas ou aguardando não aparecem aqui.</p>
-    <div class="list glass flat" id="aqL">${ids.map(opcao).join('')}<button class="choice" data-n="novo" aria-pressed="${sel==='novo'}"><span class="rd"></span><span class="t"><b>+ Nova identidade</b><small>Nome e perfil novos, com um DID novo</small></span></button></div>
-    <label class="f" id="aqNF"><span>Nome</span><input id="aqN" autocomplete="name" placeholder="Como deve aparecer na identidade"></label>
-    <label class="f"><span>Perfil</span><select id="aqP">${Object.entries(PERFIS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
-    <label class="f" id="aqRF" hidden><span>Nome do perfil</span><input id="aqR" autocomplete="off" placeholder="Ex.: Clube, Associação, Igreja"></label>
-    <label class="f" id="aqEF"><span>Governança</span><select id="aqE"><option value="">Buscando…</option></select></label><p class="hint" id="aqEH">O pedido vai cifrado pela fila: só essa Governança consegue ler.</p>
-    <label class="f"><span>Observação (opcional)</span><input id="aqO" autocomplete="off"></label>
-    <button class="btn" id="aqGo">Enviar pedido</button>`);
-  let govs=[];
-  lerDiretorio('governanca').then(l=>{
-    govs=l;if(!$('#aqE'))return;
-    $('#aqE').innerHTML=l.length?l.map(g=>`<option value="${esc(g.did)}">${esc(g.name||'Governança')} · ${esc(shortDid(g.did))} · ${fmtDate(g.iat*1000)}</option>`).join(''):'<option value="">Nenhuma Governança publicada</option>';
-    const pad=GOVERNANCA_PADRAO.did&&l.find(g=>g.did===GOVERNANCA_PADRAO.did);if(pad)$('#aqE').value=pad.did;
-  }).catch(e=>{if($('#aqE'))$('#aqE').innerHTML=`<option value="">${esc(e.message)}</option>`});
-  const preencher=()=>{
-    const x=ids.find(i=>i.n===sel);
-    $('#aqN').value=x?x.nome:'';$('#aqP').value=x?x.perfil:'identidade';$('#aqR').value=x?x.rotulo:'';
-    $('#aqRF').hidden=$('#aqP').value!=='personalizada';
-  };
-  preencher();
-  $('#aqP').onchange=()=>{$('#aqRF').hidden=$('#aqP').value!=='personalizada'};
-  $('#aqL').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;sel=b.dataset.n==='novo'?'novo':+b.dataset.n;$('#aqL').querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',x===b));preencher()};
-  $('#aqGo').onclick=async()=>{
-    const name=$('#aqN').value.trim(),perfil=$('#aqP').value,rotulo=perfil==='personalizada'?$('#aqR').value.trim():'';
-    if(!name){shake($('#aqNF'));$('#aqN').focus();return}
-    if(perfil==='personalizada'&&!rotulo){shake($('#aqRF'));$('#aqR').focus();return}
-    const pii=piiProblem({nome:name,perfil:rotulo});if(pii)return toast(pii,true);
-    const gov=govs.find(g=>g.did===$('#aqE').value),EH=$('#aqEH');
-    if(!gov){EH.textContent='Escolha a Governança. Sem conexão, o pedido não sai.';EH.classList.add('bad');shake($('#aqEF'));return}
-    EH.classList.remove('bad');
-    let n=sel;
-    if(n==='novo'){n=Math.max(0,...perfilItens().map(i=>i.data.n))+1;ses.ids[n]=await derivarPerfil(n)}
-    const quem=n===0?ses:ses.ids[n],iat=now(),dados={nome:name,perfil,rotulo},nonce=b64u.enc(rnd(16));
-    // O pedido leva a chave de cifragem da identidade: a resposta volta cifrada para ela.
-    const tok=await signJWT('pedido+jwt',{iss:quem.did,sub:quem.did,aud:gov.did,name,perfil,perfilNome:rotulo,apelido:perfilTxt(dados),wanted:'IdentityCredential',note:$('#aqO').value.trim(),x:quem.xMb,nonce,iat,exp:iat+7*86400},quem);
-    $('#aqGo').disabled=true;
-    try{await enviarSolicitacao(gov,tok,nonce)}catch(e){$('#aqGo').disabled=false;EH.textContent=e.message;EH.classList.add('bad');return}
-    await guardarPerfil(n,{...dados,apelido:undefined,pedido:{at:Date.now(),nome:name,nonce,gov:gov.did}});
-    closeSheet();renderId();renderCreds();toast(`Pedido enviado à ${gov.name||'Governança'}`);
-  };
-}
+  /** @param {string} tipo @param {(evento: DomainEvent) => void} handler */
+  assinar(tipo, handler) {
+    if (typeof handler !== 'function') throw new Error('Handler de evento deve ser função.');
+    if (!this._assinantes.has(tipo)) this._assinantes.set(tipo, new Set());
+    this._assinantes.get(tipo).add(handler);
+    return () => this.cancelar(tipo, handler);
+  }
 
-/* ================= acesso a apps: pedir e receber crachá (CV:KEY) ================= */
-// Identidades com aprovação válida e a Governança que aprovou cada uma.
-const aprovadas=()=>identidades().map(x=>({x,c:aprovacaoDe(x.id.did)})).filter(o=>o.c&&credState(o.c.data)[0]!=='no');
-function pedirAcesso(){
-  openSheet(`<h3>Solicitar acesso a um app</h3><p class="sub">Escolha o serviço. A carteira lê o cartão dele e confere que o serviço foi aprovado pela mesma Governança que aprovou a sua identidade.</p>
-    <div class="list glass flat" id="paS"><div class="empty">Buscando serviços…</div></div><p class="hint" id="paH"></p><div id="paStep"></div>`);
-  let srvs=[];
-  lerDiretorio('servico').then(l=>{
-    srvs=l.filter(x=>typeof x.payload.cartao==='string');if(!$('#paS'))return;
-    $('#paS').innerHTML=srvs.length?srvs.map(x=>`<button class="choice" data-srv="${esc(x.did)}" aria-pressed="false"><span class="rd"></span><span class="t"><b>${esc(x.name||'Serviço')}</b><small class="mono">${esc(shortDid(x.did))}</small></span></button>`).join(''):'<div class="empty">Nenhum serviço publicado ainda.</div>';
-  }).catch(e=>{if($('#paS'))$('#paS').innerHTML=`<div class="empty">${esc(e.message)}</div>`});
-  $('#paS').onclick=e=>{const b=e.target.closest('[data-srv]');if(!b)return;$('#paS').querySelectorAll('[data-srv]').forEach(x=>x.setAttribute('aria-pressed',x===b));const x=srvs.find(s=>s.did===b.dataset.srv);if(x)lerCartao(x)};
-  async function lerCartao(srv){
-    const H=$('#paH'),fail=m=>{H.textContent=m;H.classList.add('bad');$('#paStep').innerHTML=''};
-    H.textContent='';H.classList.remove('bad');
-    const ok=aprovadas();
-    if(!ok.length)return fail('Você ainda não tem identidade aprovada. Use + › Solicitar aprovação de identidade.');
-    let r;try{r=await verifyJWT(srv.payload.cartao,'cartao+jwt',{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
-    if(!r.ok)return fail('A assinatura do cartão não confere: ele foi alterado.');
-    if(r.did!==srv.did)return fail('O cartão não é deste serviço.');
-    // A Governança aprova o serviço; os apps e as funcionalidades são dele e vêm no cartão, assinado pelo serviço.
-    const c=r.payload,t0=now(),govs=new Set(ok.map(o=>o.c.data.issuerDid));
-    const soApp=typeof c.app==='string'?c.app:'',lista=[...new Set((Array.isArray(c.apps)?c.apps:[]).map(String))].filter(x=>!soApp||x===soApp);
-    let aprovado=false;
-    for(const tok of Array.isArray(c.aprovacoes)?c.aprovacoes:[]){
-      try{
-        const a=await verifyJWT(tok,'vc+jwt',{strictSignature:false,ignoreExp:true}),q=a.payload;
-        if(a.ok&&vcType(q)==='ServiceAccreditationCredential'&&q.sub===r.did&&govs.has(a.did)&&!(q.exp&&q.exp<=t0))aprovado=true;
-      }catch{}
+  cancelar(tipo, handler) {
+    const grupo = this._assinantes.get(tipo);
+    if (grupo) grupo.delete(handler);
+  }
+
+  /** @param {DomainEvent} evento */
+  publicar(evento) {
+    if (!(evento instanceof DomainEvent)) {
+      throw new Error('Somente instâncias de DomainEvent podem ser publicadas.');
     }
-    if(!aprovado)return fail('Este serviço não foi aprovado pela mesma Governança da sua identidade.');
-    if(!lista.length)return fail(soApp?'Este cartão não traz o app.':'Este serviço ainda não tem apps.');
-    const ids=ok.filter(o=>govs.has(o.c.data.issuerDid)),marcado=soApp?'true':'false';
-    // O catálogo mostra o que cada app faz: as funcionalidades e os grupos delas. Quem libera é o serviço.
-    const cat=new Map((Array.isArray(c.catalogo)?c.catalogo:[]).map(a=>[String(a.nome),a]));
-    const detalhe=nome=>{const a=cat.get(nome);if(!a)return '';const fns=(a.funcoes||[]).map(f=>String(f.nome)),gr=(a.grupos||[]).map(g=>String(g.nome));
-      return [fns.length?'Funcionalidades: '+fns.join(', '):'',gr.length?'Grupos: '+gr.join(', '):''].filter(Boolean).map(t=>`<small class="blk">${esc(t)}</small>`).join('')};
-    $('#paStep').innerHTML=`${verdictHtml(true,esc(soApp?`${soApp} · ${c.name||'Serviço'}`:c.name||'Serviço'),`Serviço aprovado pela Governança da sua identidade.`)}
-      <div class="sec-h">Apps</div><div class="list glass flat" id="paApps">${lista.map(a=>`<button class="choice" data-app="${esc(a)}" aria-pressed="${marcado}"><span class="rd"></span><span class="t"><b>${esc(a)}</b>${detalhe(a)}</span></button>`).join('')}</div>
-      <label class="f"><span>Identidade que vai usar o crachá</span><select id="paI">${ids.map(o=>`<option value="${o.x.n}">${esc(credMain(o.c.data))} · ${esc(perfilTxt(o.x))}</option>`).join('')}</select></label>
-      <button class="btn" id="paGo">Enviar pedido</button>`;
-    $('#paApps').onclick=e=>{const b=e.target.closest('[data-app]');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
-    $('#paGo').onclick=async()=>{
-      const escolhidos=[...$('#paApps').querySelectorAll('[aria-pressed="true"]')].map(b=>b.dataset.app);
-      if(!escolhidos.length)return toast('Escolha ao menos um app',true);
-      const o=ids.find(i=>i.x.n===+$('#paI').value)||ids[0],quem=o.x.id,iat=now(),nonce=b64u.enc(rnd(16));
-      const tok=await signJWT('pedido+jwt',{iss:quem.did,sub:quem.did,aud:r.did,name:credMain(o.c.data),perfil:perfilTxt(o.x),wanted:'BadgeCredential',apps:escolhidos,identidade:o.c.data.jwt,servico:c.name||'',note:'',x:quem.xMb,nonce,iat,exp:iat+7*86400},quem);
-      $('#paGo').disabled=true;
-      try{await enviarSolicitacao(srv,tok,nonce)}catch(e){$('#paGo').disabled=false;return toast(e.message,true)}
-      await saveItem({type:'acesso',nonce,servico:c.name||'Serviço',srvDid:r.did,apps:escolhidos,did:quem.did,perfil:perfilTxt(o.x),status:'aguardando',at:Date.now()});
-      closeSheet();renderCreds();toast(`Pedido enviado a ${c.name||'o serviço'}`);
+    this._historico.push(evento);
+    if (this._historico.length > this._limiteHistorico) this._historico.shift();
+
+    const especificos = this._assinantes.get(evento.tipo) || [];
+    const curingas = this._assinantes.get('*') || [];
+    for (const fn of [...especificos, ...curingas]) {
+      try { fn(evento); } catch (err) { console.error(`[EventBus:${evento.tipo}]`, err); }
+    }
+    return evento;
+  }
+
+  historico() {
+    return Object.freeze([...this._historico]);
+  }
+
+  limpar() {
+    this._historico.length = 0;
+  }
+}
+
+const eventBus = new DomainEventBus();
+/* ================= Domain & Application Ports (SOLID - DIP / ISP) ================= */
+/**
+ * Contrato (Port) de Repositório Cifrado de Estado.
+ * Implementações concretas ficam na camada de Infraestrutura (Adapters).
+ */
+class IRepositorioEstado {
+  async carregar(_chave) { throw new Error('Método abstrato: carregar()'); }
+  async salvar(_chave, _dados) { throw new Error('Método abstrato: salvar()'); }
+}
+
+/**
+ * Contrato (Port) de Transporte de Filas Assíncronas.
+ */
+class IFilaTransporte {
+  iniciar(_callbackSincronizacao) { throw new Error('Método abstrato: iniciar()'); }
+  parar() { throw new Error('Método abstrato: parar()'); }
+}
+
+/**
+ * Contrato (Port) de Criptografia e Derivação de Chaves.
+ */
+class IServicoCriptografia {
+  async cifrar(_chave, _dados, _aad) { throw new Error('Método abstrato: cifrar()'); }
+  async decifrar(_chave, _registro, _aad) { throw new Error('Método abstrato: decifrar()'); }
+  async verificarLivro(_livro, _chaves) { throw new Error('Método abstrato: verificarLivro()'); }
+}
+/* ================= Infrastructure Layer: Adapters (Adapter & Repository Patterns) ================= */
+/**
+ * Adapter de Persistência Local Cifrada (IndexedDB + AES-256-GCM via seal/unseal).
+ */
+class IndexedDbVaultRepository extends IRepositorioEstado {
+  constructor(dbAdapter, cryptoService, getVaultKey) {
+    super();
+    this._db = dbAdapter;
+    this._crypto = cryptoService;
+    this._getVaultKey = getVaultKey;
+  }
+
+  async carregar(chave) {
+    const registro = await this._db.get(chave);
+    if (!registro) return null;
+    if (Array.isArray(registro)) {
+      const itens = [];
+      for (const r of registro) {
+        try {
+          itens.push({ rec: r, data: await this._crypto.decifrar(this._getVaultKey(), r, r.id) });
+        } catch {}
+      }
+      return itens;
+    }
+    return this._crypto.decifrar(this._getVaultKey(), registro, chave);
+  }
+
+  async salvar(chave, dados) {
+    if (Array.isArray(dados)) {
+      await this._db.set(chave, dados.map(i => i.rec));
+      return;
+    }
+    const cifrado = await this._crypto.cifrar(this._getVaultKey(), dados, chave);
+    await this._db.set(chave, cifrado);
+  }
+}
+
+/**
+ * Adapter de Criptografia WebCrypto sobre o núcleo compartilhado (nucleo.js / livro.js).
+ */
+class WebCryptoAdapter extends IServicoCriptografia {
+  async cifrar(chave, dados, aad) { return seal(chave, dados, aad); }
+  async decifrar(chave, registro, aad) { return unseal(chave, registro, aad); }
+  async verificarLivro(livro, chaves) { return checkBook(livro, chaves); }
+}
+
+/**
+ * Adapter de Transporte de Filas (Firestore via filas.js).
+ */
+class FirestoreFilaAdapter extends IFilaTransporte {
+  iniciar(callbackSincronizacao) { iniciarFilas(callbackSincronizacao); }
+  parar() { pararFilas(); }
+}
+/* ================= stk-carteira :: Camada de Domínio :: Entidades e Value Objects ================= */
+
+/**
+ * Value Object que representa uma anotação cifrada armazenada no Cofre da Carteira.
+ */
+class AnotacaoCofre {
+  constructor(identificador, titulo, texto, dataCriacao, dataAtualizacao) {
+    this.Identificador = String(identificador || '');
+    this.Titulo = String(titulo || '').trim();
+    this.Texto = String(texto || '').replace(/\s+$/, '');
+    this.DataCriacao = Number(dataCriacao) || Date.now();
+    this.DataAtualizacao = Number(dataAtualizacao) || this.DataCriacao;
+  }
+
+  ObterResumoPrimeiraLinha() {
+    const primeiraLinha = this.Texto.split('\n')[0] || '';
+    return primeiraLinha.slice(0, 70) || 'Sem texto';
+  }
+
+  ParaRegistroPersistencia() {
+    return {
+      type: 'cofre',
+      kind: 'anotacao',
+      titulo: this.Titulo,
+      campos: { texto: this.Texto },
+      created: this.DataCriacao,
+      updated: this.DataAtualizacao
+    };
+  }
+
+  static CriarDeRegistro(registro) {
+    const dados = (registro && registro.data) || {};
+    const campos = dados.campos || {};
+    return new AnotacaoCofre(
+      registro && registro.rec ? registro.rec.id : '',
+      dados.titulo || '',
+      campos.texto || '',
+      dados.created,
+      dados.updated
+    );
+  }
+}
+
+/**
+ * Entidade de Domínio: Identidade e Perfil do Titular.
+ * Encapsula a normalização de registros legados (v0.17.0) e regras de descrição de perfil.
+ */
+class IdentidadePerfil {
+  static PerfisDisponiveis = Object.freeze({
+    identidade: 'Identidade',
+    profissional: 'Profissional',
+    personalizada: 'Personalizada'
+  });
+
+  constructor(numero, identidadeCriptografica, nome, perfil, rotulo) {
+    this.Numero = Number(numero) || 0;
+    this.IdentidadeCriptografica = identidadeCriptografica;
+    this.Nome = String(nome || '');
+    this.Perfil = String(perfil || 'identidade');
+    this.Rotulo = String(rotulo || '');
+  }
+
+  ObterDescricaoPerfil() {
+    if (this.Perfil === 'personalizada') {
+      return `Personalizada: ${this.Rotulo}`;
+    }
+    return IdentidadePerfil.PerfisDisponiveis[this.Perfil] || 'Identidade';
+  }
+
+  static NormalizarDadosLegado(dados, numero, nomeAprovacao) {
+    const nomeFinal =
+      (dados && dados.nome) ||
+      (dados && dados.pedido && dados.pedido.nome) ||
+      nomeAprovacao ||
+      '';
+
+    if (dados && dados.perfil) {
+      return {
+        Nome: nomeFinal,
+        Perfil: dados.perfil,
+        Rotulo: dados.rotulo || ''
+      };
+    }
+
+    const apelidoLegado = (dados && dados.apelido) || '';
+    if (numero === 0 || apelidoLegado === 'Pessoal') {
+      return { Nome: nomeFinal, Perfil: 'identidade', Rotulo: '' };
+    }
+    if (apelidoLegado === 'Profissional') {
+      return { Nome: nomeFinal, Perfil: 'profissional', Rotulo: '' };
+    }
+    return { Nome: nomeFinal, Perfil: 'personalizada', Rotulo: apelidoLegado };
+  }
+}
+
+/**
+ * Política de Domínio (Strategy Pattern) para retenção e limpeza de itens na Carteira.
+ */
+class PoliticaRetencaoCarteira {
+  static TiposMantidos = Object.freeze(['cred', 'perfil', 'acesso', 'cofre']);
+  static TiposRemovidos = Object.freeze(['cartao']);
+
+  static DeveRemover(dadosItem) {
+    return Boolean(dadosItem) && PoliticaRetencaoCarteira.TiposRemovidos.includes(dadosItem.type);
+  }
+
+  static DeveManter(dadosItem) {
+    return Boolean(dadosItem) && PoliticaRetencaoCarteira.TiposMantidos.includes(dadosItem.type);
+  }
+}
+/* ================= stk-carteira :: Camada de Domínio :: Política de Credenciais ================= */
+
+/**
+ * Política de Domínio (Strategy Pattern) responsável por calcular validade,
+ * janela de alerta, estado de expiração e extração de título de credenciais verificáveis.
+ */
+class PoliticaCredencial {
+  static ToleranciaRelogioSegundos = 60;
+
+  static CalcularJanelaAlertaSegundos(credencial) {
+    const duracaoTotal = credencial.exp - (credencial.iat || credencial.exp);
+    const vintePorCento = 0.2 * duracaoTotal;
+    const minimoSeteDias = 7 * 86400;
+    const maximoTrintaDias = 30 * 86400;
+    return Math.min(maximoTrintaDias, Math.max(minimoSeteDias, vintePorCento));
+  }
+
+  static AvaliarEstado(credencial, agoraEmSegundos) {
+    const referenciaTempo = typeof agoraEmSegundos === 'number' ? agoraEmSegundos : now();
+
+    if (!credencial.exp) {
+      return { Codigo: 'ok', Rotulo: 'Sem validade' };
+    }
+
+    const segundosRestantes = credencial.exp - referenciaTempo;
+    if (segundosRestantes <= 0) {
+      return { Codigo: 'no', Rotulo: 'Vencida' };
+    }
+
+    if (segundosRestantes <= PoliticaCredencial.CalcularJanelaAlertaSegundos(credencial)) {
+      const diasRestantes = Math.ceil(segundosRestantes / 86400);
+      const rotuloDias = diasRestantes === 1 ? 'Vence amanhã' : `Vence em ${diasRestantes} dias`;
+      return { Codigo: 'warn', Rotulo: rotuloDias };
+    }
+
+    return { Codigo: 'ok', Rotulo: `Até ${fmtDate(credencial.exp * 1000)}` };
+  }
+
+  static EstaUtilizavel(credencial, agoraEmSegundos) {
+    const estado = PoliticaCredencial.AvaliarEstado(credencial, agoraEmSegundos);
+    return estado.Codigo !== 'no';
+  }
+
+  static ExtrairTituloPrincipal(credencial) {
+    const payload = decodeJWT(credencial.jwt).payload;
+    const afirmacoes = vcClaims(payload);
+    if (afirmacoes.length > 0) {
+      return fmtVal(afirmacoes[0][1]);
+    }
+    return vcLabel(credencial.vtype);
+  }
+
+  static PedidoEstaAberto(pedido, agoraEmMilissegundos) {
+    const referenciaTempo = typeof agoraEmMilissegundos === 'number' ? agoraEmMilissegundos : Date.now();
+    return Boolean(pedido) && Boolean(pedido.nonce) && !pedido.recusa && (referenciaTempo - pedido.at < PEDIDO_VALE);
+  }
+}
+/* ================= stk-carteira :: Camada de Aplicação :: Casos de Uso Principais ================= */
+
+/**
+ * Caso de Uso: Carregar, purgar itens obsoletos e derivar perfis da Carteira ao abrir a sessão.
+ */
+class CasoUsoCarregarCarteira {
+  constructor(repositorio, barramento) {
+    this._Repositorio = repositorio;
+    this._BarramentoEventos = barramento;
+  }
+
+  async Executar(sessao, derivarPerfil) {
+    const registrosCarregados = (await this._Repositorio.carregar('items')) || [];
+    const totalAnterior = registrosCarregados.length;
+
+    sessao.items = registrosCarregados.filter(
+      (registro) => !PoliticaRetencaoCarteira.DeveRemover(registro.data)
+    );
+    sessao.purged = totalAnterior - sessao.items.length;
+
+    if (sessao.purged > 0) {
+      await this._Repositorio.salvar('items', sessao.items);
+    }
+
+    sessao.ids = {};
+    const registrosPerfil = sessao.items.filter((registro) => registro.data.type === 'perfil');
+
+    for (const registroPerfil of registrosPerfil) {
+      if (registroPerfil.data.n > 0) {
+        sessao.ids[registroPerfil.data.n] = await derivarPerfil(registroPerfil.data.n);
+        this._BarramentoEventos.publicar(
+          new DomainEvent(DOMAIN_EVENTS.IDENTIDADE_DERIVADA, 'stk-carteira', {
+            numero: registroPerfil.data.n
+          })
+        );
+      }
+    }
+
+    this._BarramentoEventos.publicar(
+      new DomainEvent(DOMAIN_EVENTS.SESSAO_CARREGADA, 'stk-carteira', {
+        totalItens: sessao.items.length,
+        purgados: sessao.purged
+      })
+    );
+  }
+}
+
+/**
+ * Caso de Uso: Persistir um item cifrado (credencial, perfil, pedido de acesso ou anotação do cofre).
+ */
+class CasoUsoSalvarItemCarteira {
+  constructor(repositorio, criptografia, barramento) {
+    this._Repositorio = repositorio;
+    this._ServicoCriptografia = criptografia;
+    this._BarramentoEventos = barramento;
+  }
+
+  async Executar(sessao, dados, identificador) {
+    const identificadorFinal = identificador || b64u.enc(rnd(9));
+    const registroCifrado = {
+      id: identificadorFinal,
+      ...(await this._ServicoCriptografia.cifrar(sessao.vaultKey, dados, identificadorFinal))
+    };
+
+    const indiceExistente = sessao.items.findIndex(
+      (registro) => registro.rec.id === identificadorFinal
+    );
+
+    if (indiceExistente >= 0) {
+      sessao.items[indiceExistente] = { rec: registroCifrado, data: dados };
+    } else {
+      sessao.items.push({ rec: registroCifrado, data: dados });
+    }
+
+    await this._Repositorio.salvar('items', sessao.items);
+
+    if (dados.type === 'cofre') {
+      this._BarramentoEventos.publicar(
+        new DomainEvent(DOMAIN_EVENTS.COFRE_ITEM_SALVO, 'stk-carteira', {
+          id: identificadorFinal,
+          kind: dados.kind
+        })
+      );
+    }
+
+    return identificadorFinal;
+  }
+}
+/* ================= stk-carteira :: Camada de Aplicação :: Operações da Carteira ================= */
+
+/**
+ * Caso de Uso: Solicitar aprovação de uma identidade soberana à Governança.
+ */
+class CasoUsoSolicitarIdentidade {
+  constructor(barramento) {
+    this._BarramentoEventos = barramento;
+  }
+
+  async Executar(solicitacao) {
+    const problemaPrivacidade = piiProblem({
+      nome: solicitacao.nome,
+      perfil: solicitacao.rotulo
+    });
+    if (problemaPrivacidade) {
+      throw new Error(problemaPrivacidade);
+    }
+
+    let numeroIdentidade = solicitacao.selecao;
+    if (numeroIdentidade === 'novo') {
+      const numerosExistentes = solicitacao.obterPerfis().map((registro) => registro.data.n);
+      numeroIdentidade = Math.max(0, ...numerosExistentes) + 1;
+      solicitacao.sessao.ids[numeroIdentidade] = await solicitacao.derivarPerfil(numeroIdentidade);
+      this._BarramentoEventos.publicar(
+        new DomainEvent(DOMAIN_EVENTS.IDENTIDADE_DERIVADA, 'stk-carteira', {
+          numero: numeroIdentidade
+        })
+      );
+    }
+
+    const identidadeAtiva = numeroIdentidade === 0
+      ? solicitacao.sessao
+      : solicitacao.sessao.ids[numeroIdentidade];
+
+    const instanteAtual = now();
+    const numeroUnico = b64u.enc(rnd(16));
+    const entidadePerfil = new IdentidadePerfil(
+      numeroIdentidade,
+      identidadeAtiva,
+      solicitacao.nome,
+      solicitacao.perfil,
+      solicitacao.rotulo
+    );
+    const descricaoPerfil = entidadePerfil.ObterDescricaoPerfil();
+
+    const tokenPedido = await signJWT(
+      'pedido+jwt',
+      {
+        iss: identidadeAtiva.did,
+        sub: identidadeAtiva.did,
+        aud: solicitacao.governanca.did,
+        name: solicitacao.nome,
+        perfil: solicitacao.perfil,
+        perfilNome: solicitacao.rotulo,
+        apelido: descricaoPerfil,
+        wanted: 'IdentityCredential',
+        note: solicitacao.observacao,
+        x: identidadeAtiva.xMb,
+        nonce: numeroUnico,
+        iat: instanteAtual,
+        exp: instanteAtual + 7 * 86400
+      },
+      identidadeAtiva
+    );
+
+    await enviarSolicitacao(solicitacao.governanca, tokenPedido, numeroUnico);
+    await solicitacao.guardarPerfil(numeroIdentidade, {
+      nome: solicitacao.nome,
+      perfil: solicitacao.perfil,
+      rotulo: solicitacao.rotulo,
+      apelido: undefined,
+      pedido: {
+        at: Date.now(),
+        nome: solicitacao.nome,
+        nonce: numeroUnico,
+        gov: solicitacao.governanca.did
+      }
+    });
+
+    return { Numero: numeroIdentidade, Nonce: numeroUnico };
+  }
+}
+
+/**
+ * Caso de Uso: Validar o cartão assinado de um serviço e conferir sua aprovação pela Governança.
+ */
+class CasoUsoValidarCartaoServico {
+  async Executar(servico, aprovadas) {
+    if (!aprovadas.length) {
+      throw new Error('Você ainda não tem identidade aprovada. Use + › Solicitar aprovação de identidade.');
+    }
+
+    const resultadoVerificacao = await verifyJWT(servico.payload.cartao, 'cartao+jwt', {
+      strictSignature: false,
+      ignoreExp: true
+    });
+
+    if (!resultadoVerificacao.ok) {
+      throw new Error('A assinatura do cartão não confere: ele foi alterado.');
+    }
+    if (resultadoVerificacao.did !== servico.did) {
+      throw new Error('O cartão não é deste serviço.');
+    }
+
+    const cartao = resultadoVerificacao.payload;
+    const instanteAtual = now();
+    const governancasAprovadoras = new Set(aprovadas.map((item) => item.Credencial.data.issuerDid));
+    const aplicativoUnico = typeof cartao.app === 'string' ? cartao.app : '';
+    const listaAplicativos = [
+      ...new Set((Array.isArray(cartao.apps) ? cartao.apps : []).map(String))
+    ].filter((nomeAplicativo) => !aplicativoUnico || nomeAplicativo === aplicativoUnico);
+
+    let servicoAprovado = false;
+    const aprovacoesRecebidas = Array.isArray(cartao.aprovacoes) ? cartao.aprovacoes : [];
+
+    for (const tokenAprovacao of aprovacoesRecebidas) {
+      try {
+        const verificacaoAprovacao = await verifyJWT(tokenAprovacao, 'vc+jwt', {
+          strictSignature: false,
+          ignoreExp: true
+        });
+        const payloadAprovacao = verificacaoAprovacao.payload;
+        const tipoValido = vcType(payloadAprovacao) === 'ServiceAccreditationCredential';
+        const sujeitoCorreto = payloadAprovacao.sub === resultadoVerificacao.did;
+        const governancaConfiavel = governancasAprovadoras.has(verificacaoAprovacao.did);
+        const naoVencida = !(payloadAprovacao.exp && payloadAprovacao.exp <= instanteAtual);
+
+        if (verificacaoAprovacao.ok && tipoValido && sujeitoCorreto && governancaConfiavel && naoVencida) {
+          servicoAprovado = true;
+        }
+      } catch {
+        // Ignora aprovações malformadas ou de outras governanças
+      }
+    }
+
+    if (!servicoAprovado) {
+      throw new Error('Este serviço não foi aprovado pela mesma Governança da sua identidade.');
+    }
+    if (!listaAplicativos.length) {
+      throw new Error(aplicativoUnico ? 'Este cartão não traz o app.' : 'Este serviço ainda não tem apps.');
+    }
+
+    return {
+      DidServico: resultadoVerificacao.did,
+      Cartao: cartao,
+      AplicativoUnico: aplicativoUnico,
+      ListaAplicativos: listaAplicativos,
+      Governancas: governancasAprovadoras,
+      IdentidadesCompativeis: aprovadas.filter((item) =>
+        governancasAprovadoras.has(item.Credencial.data.issuerDid)
+      )
     };
   }
 }
-// Crachá que chegou pela fila: vira um cartão verde; o pedido sai de "aguardando" quando todos os apps chegaram.
-async function aceitarCracha(tok){
-  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true}),p=r.payload;
-  if(r.header.typ!=='vc+jwt'||!p.vc||vcType(p)!=='BadgeCredential')throw new Error('Isto não é um crachá de acesso.');
-  if(!r.ok)throw new Error('A assinatura não confere: o crachá foi alterado.');
-  if(!idDoDid(p.sub))throw new Error('Este crachá foi emitido para outro DID.');
-  // Só o serviço a quem a pessoa pediu pode entregar o crachá.
-  if(!acessos().some(i=>i.data.srvDid===r.did&&i.data.did===p.sub))throw new Error('Este crachá não é de um serviço a quem você pediu acesso.');
-  const t0=now();
-  if(p.exp&&p.exp<=t0)throw new Error(`Este crachá venceu em ${fmtDate(p.exp*1000)}.`);
-  if(p.nbf&&p.nbf>t0+CLOCK_SKEW)throw new Error(`Este crachá só vale a partir de ${fmtDate(p.nbf*1000)}.`);
-  if(creds().some(c=>c.data.jti===p.jti))throw new Error('Este crachá já está na carteira.');
-  const ts=Date.now(),app=(p.vc.credentialSubject||{}).app;
-  await saveItem({type:'cred',title:'Crachá',vtype:'BadgeCredential',jwt:r.tok,jti:p.jti,sub:p.sub,issuerName:vcIssuerName(p),issuerDid:r.did,iat:p.iat,exp:p.exp||0,created:ts,updated:ts});
-  for(const it of acessos().filter(i=>i.data.srvDid===r.did&&i.data.did===p.sub&&i.data.status==='aguardando'&&i.data.apps.includes(app))){
-    const resto=it.data.apps.filter(a=>a!==app);
-    if(resto.length)await saveItem({...it.data,apps:resto},it.rec.id);
-    else{ses.items=ses.items.filter(i=>i.rec.id!==it.rec.id);await persistItems()}
+/* ================= stk-carteira :: Camada de Aplicação :: Serviço de Identidades ================= */
+
+/**
+ * Serviço de Aplicação responsável pelo ciclo de vida das identidades e perfis do titular.
+ */
+class ServicoIdentidadesCarteira {
+  constructor(salvarItem) {
+    this._SalvarItem = salvarItem;
   }
-  return 'Crachá guardado';
-}
 
-// Aprovação de identidade que chegou pela fila: a carteira confere a assinatura e guarda na identidade certa, pelo DID.
-async function aceitarCredencial(tok){
-  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true,ignoreNbf:true}),p=r.payload;
-  if(!p.vc||r.header.typ!=='vc+jwt')throw new Error('Isto não é uma credencial verificável.');
-  if(!r.ok)throw new Error('A assinatura não confere: a credencial foi alterada ou não foi emitida por quem diz.');
-  const dono=idDoDid(p.sub);
-  if(!dono)throw new Error('Esta credencial foi emitida para outro DID.');
-  const t0=now();
-  if(p.exp&&p.exp<=t0)throw new Error(`Esta credencial venceu em ${fmtDate(p.exp*1000)}. Peça uma nova ao emissor.`);
-  if(p.nbf&&p.nbf>t0+CLOCK_SKEW)throw new Error(`Esta credencial só vale a partir de ${fmtDate(p.nbf*1000)}.`);
-  if(creds().some(c=>c.data.jti===p.jti))throw new Error('Esta credencial já está na carteira.');
-  // Só a Governança a quem a identidade pediu pode entregar a aprovação (achado A2 da revisão de criptografia).
-  const pf=perfilDe(dono.n);
-  if(!pf||!pf.pedido||pf.pedido.gov!==r.did)throw new Error('Esta aprovação não veio da Governança a quem você pediu.');
-  const t=vcType(p),ts=Date.now();
-  await saveItem({type:'cred',title:vcLabel(t),vtype:t,jwt:r.tok,jti:p.jti,sub:p.sub,issuerName:vcIssuerName(p),issuerDid:r.did,iat:p.iat,exp:p.exp||0,created:ts,updated:ts});
-  return 'Credencial guardada';
-}
-
-/* ================= filas: buscar as respostas ================= */
-// Pedidos em aberto: os de identidade (no perfil) e os de acesso. Cada resposta é cifrada para a identidade
-// que pediu; a carteira abre com a chave dela, confere e apaga o item da fila.
-async function sincronizar(){
-  if(!ses)return 0;
-  let n=0;
-  for(const x of identidades()){
-    const p=perfilDe(x.n),ped=p&&p.pedido;
-    if(!pedidoAberto(ped))continue;
-    const toks=await buscarEmissao(ped.nonce,x.id);if(!toks)continue;
-    for(const t of toks){try{await receberResposta(t,x);n++}catch{}}
-    const atual=perfilDe(x.n);if(atual&&atual.pedido&&atual.pedido.nonce===ped.nonce&&!atual.pedido.recusa)await guardarPerfil(x.n,{pedido:{...atual.pedido,nonce:null,respondido:Date.now()}});
-    await fsApagar('fila-emissao',ped.nonce);
+  ObterRegistrosPerfil() {
+    return ses.items.filter((registro) => registro.data.type === 'perfil');
   }
-  for(const it of acessos().filter(i=>i.data.status==='aguardando')){
-    const quem=idDoDid(it.data.did);if(!quem)continue;
-    const toks=await buscarEmissao(it.data.nonce,quem.id);if(!toks)continue;
-    for(const t of toks){try{await receberResposta(t,quem);n++}catch{}}
-    await fsApagar('fila-emissao',it.data.nonce);
+
+  ObterDadosPerfilPorNumero(numero) {
+    const encontrado = this.ObterRegistrosPerfil().find((registro) => registro.data.n === numero);
+    return encontrado ? encontrado.data : undefined;
   }
-  if(n){renderCreds();renderId();toast(n===1?'Chegou 1 resposta':`Chegaram ${n} respostas`)}
-  return n;
-}
-async function receberResposta(tok,x){
-  const{header}=decodeJWT(tok);
-  if(header.typ==='recusa+jwt')return aceitarRecusa(tok,x);
-  const{payload}=decodeJWT(tok);
-  return vcType(payload)==='BadgeCredential'?aceitarCracha(tok):aceitarCredencial(tok);
-}
-// Recusa assinada: de um pedido de identidade (Governança) ou de acesso (serviço). O número do pedido diz qual.
-async function aceitarRecusa(tok,x){
-  const r=await verifyJWT(tok,'recusa+jwt',{strictSignature:false}),p=r.payload;
-  if(!r.ok)throw new Error('A assinatura da recusa não confere.');
-  if(!idDoDid(p.sub))throw new Error('Esta recusa é para outro DID.');
-  const motivo=String(p.motivo||'Sem motivo');
-  const it=acessos().find(i=>i.data.nonce===p.nonce&&i.data.srvDid===r.did);
-  if(it){await saveItem({...it.data,status:'recusado',motivo},it.rec.id);return 'Recusa registrada'}
-  const pf=x&&perfilDe(x.n);
-  if(pf&&pf.pedido&&pf.pedido.nonce===p.nonce&&pf.pedido.gov===r.did){await guardarPerfil(x.n,{pedido:{...pf.pedido,recusa:motivo}});return 'Recusa registrada'}
-  throw new Error('Não há pedido seu com este número.');
-}
-async function buscarAgora(){
-  closeSheet();
-  try{const n=await sincronizar();if(!n)toast('Nenhuma resposta nova')}catch(e){toast(e.message,true)}
-}
 
-function showCred(id){
-  const it=ses.items.find(i=>i.rec.id===id);if(!it)return;
-  const d=it.data,p=decodeJWT(d.jwt).payload,[st,stl]=credState(d);
-  const rows=vcClaims(p).map(([k,v])=>`<div class="kr"><div class="h"><small>${esc(k)}</small></div><div class="v">${esc(fmtVal(v))}</div></div>`).join('');
-  openSheet(`${credCard(it,true)}
-    <div class="sec-h">Afirmações</div><div class="list glass flat">${rows||'<div class="empty">Sem afirmações.</div>'}</div>
-    <div class="sec-h">Origem</div><div class="list glass flat">
-      <div class="kr"><div class="h"><small>Emissor</small></div><div class="v">${esc(d.issuerName)}</div><div class="v mono" style="margin-top:4px">${esc(d.issuerDid)}</div></div>
-      <div class="kr"><div class="h"><small>Emitida em</small><span class="pill ${st}">${stl}</span></div><div class="v">${p.iat?fmtDate(p.iat*1000):'Não informado'}</div></div></div>
-    <details class="raw"><summary>Ver credencial (JWT)</summary><p>É este texto que o emissor assinou. Sozinho, ele não serve como prova de posse.</p><pre class="mono">${esc(d.jwt)}</pre></details>
-    <button class="btn" id="scP">Apresentar</button>
-    <button class="btn ghost" id="scD" style="color:var(--out)">Remover da carteira</button>`);
-  $('#sheetBody').onclick=e=>copiarDidDoCartao(e);
-  $('#scP').onclick=()=>present(id);
-  $('#scD').onclick=async()=>{
-    if(!await confirmSheet('Remover credencial','Ela sai desta carteira. O registro no emissor continua igual, e você pode pedir outra.','Remover',true))return;
-    ses.items=ses.items.filter(i=>i.rec.id!==id);await persistItems();renderCreds();toast('Credencial removida');
-  };
-}
+  async DerivarPerfil(numero) {
+    const palavras = await entropyToWords(ses.ent, ses.lang);
+    const semente = await wordsToSeed(palavras);
+    try {
+      return await deriveIdentity(semente, `perfil/${numero}`);
+    } finally {
+      semente.fill(0);
+    }
+  }
 
-function present(preId){
-  openSheet(`<h3>Apresentar credencial</h3><p class="sub">Cole o desafio de quem vai verificar. Ele muda a cada vez, então uma apresentação copiada não serve de novo.</p>
-    <label class="f" id="apF"><span>Desafio</span><textarea class="mono" id="apT" rows="4" spellcheck="false" placeholder="eyJhbGciOiJFZERTQSIs…"></textarea></label><p class="hint" id="apH"></p>
-    <button class="btn" id="apGo">Ler desafio</button><div id="apStep"></div>`);
-  $('#apGo').onclick=async()=>{
-    const H=$('#apH'),fail=m=>{H.textContent=m;H.classList.add('bad');shake($('#apF'));$('#apStep').innerHTML=''};
-    H.textContent='';H.classList.remove('bad');
-    let r;try{r=await verifyJWT($('#apT').value,undefined,{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
-    const q=r.payload;
-    if(r.header.typ!=='desafio+jwt')return fail('Isto não é um desafio. Peça a quem verifica para gerar um.');
-    if(!r.ok)return fail('A assinatura do desafio não confere. Não responda.');
-    if(q.exp<now())return fail('Este desafio expirou. Peça um novo.');
-    const all=creds().filter(c=>usable(c.data));
-    const fit=q.accept&&q.accept!=='any'?all.filter(c=>c.data.vtype===q.accept):all;
-    let pick=(fit.find(c=>c.rec.id===preId)||fit[0]||{}).rec;pick=pick&&pick.id;
-    $('#apStep').innerHTML=`<div class="list glass flat mt">
-        <div class="kr"><div class="h"><small>Quem pede</small></div><div class="v">${esc(q.name||'Verificador')}</div><div class="v mono" style="margin-top:4px">${esc(r.did)}</div></div>
-        <div class="kr"><div class="h"><small>Para quê</small></div><div class="v">${esc(q.purpose||'Não informado')}</div></div>
-        <div class="kr"><div class="h"><small>O que exige</small></div><div class="v">${q.accept&&q.accept!=='any'?esc(vcLabel(q.accept)):'Qualquer credencial'}</div></div></div>
-      ${fit.length?`<div class="sec-h">Escolha a credencial</div><div class="list glass flat" id="apC">${fit.map(c=>`<button class="choice" data-pk="${c.rec.id}" aria-pressed="${c.rec.id===pick}"><span class="rd"></span><span class="t"><b>${esc(vcLabel(c.data.vtype))}: ${esc(credMain(c.data))}</b><small>${(x=>x?esc(perfilTxt(x))+' · ':'')(idDoDid(subDe(c.data)))}Emitida por ${esc(c.data.issuerName)}</small></span></button>`).join('')}</div>
-        <button class="btn" id="apSign">Assinar e apresentar</button>`
-        :verdictHtml(false,'Nenhuma credencial serve','Você não tem uma credencial válida do tipo exigido. Peça uma ao emissor.')}
-      <div id="apOut"></div>`;
-    $('#apC')&&($('#apC').onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;pick=b.dataset.pk;$('#apC').querySelectorAll('[data-pk]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
-    $('#apSign')&&($('#apSign').onclick=async()=>{
-      // Quem apresenta é a identidade dona da credencial: a prova é assinada pelo DID dela.
-      const c=ses.items.find(i=>i.rec.id===pick),iat=now(),quem=(idDoDid(subDe(c.data))||{id:ses}).id;
-      const vp=embrulhar(await signJWT('vp+jwt',{iss:quem.did,sub:quem.did,aud:r.did,nonce:q.nonce,iat,exp:iat+300,vp:{'@context':VC_CONTEXT,type:['VerifiablePresentation'],holder:quem.did,verifiableCredential:[c.data.jwt]}},quem));
-      $('#apOut').innerHTML=`<label class="f"><span>Apresentação assinada, válida por 5 minutos</span><textarea class="mono" rows="5" readonly id="apJ">${vp}</textarea></label><button class="btn ghost" id="apCp">Copiar apresentação</button>`;
-      $('#apCp').onclick=()=>copy(vp,'Apresentação copiada');toast('Apresentação assinada');
+  ObterSujeitoCredencial(credencial) {
+    return credencial.sub || decodeJWT(credencial.jwt).payload.sub;
+  }
+
+  ObterCredenciais() {
+    return ses.items
+      .filter((registro) => registro.data.type === 'cred')
+      .sort((primeiro, segundo) => segundo.data.created - primeiro.data.created);
+  }
+
+  ObterAprovacaoPorDid(did) {
+    return this.ObterCredenciais().find(
+      (registro) =>
+        registro.data.vtype === 'IdentityCredential' &&
+        this.ObterSujeitoCredencial(registro.data) === did
+    );
+  }
+
+  NormalizarPerfil(dados, numero, did) {
+    const aprovacao = did ? this.ObterAprovacaoPorDid(did) : null;
+    const nomeAprovacao = aprovacao
+      ? PoliticaCredencial.ExtrairTituloPrincipal(aprovacao.data)
+      : '';
+    return IdentidadePerfil.NormalizarDadosLegado(dados, numero, nomeAprovacao);
+  }
+
+  ObterIdentidades() {
+    const principal = this.NormalizarPerfil(this.ObterDadosPerfilPorNumero(0), 0, ses.did);
+    const lista = [
+      new IdentidadePerfil(0, ses, principal.Nome, principal.Perfil, principal.Rotulo)
+    ];
+
+    for (const registro of this.ObterRegistrosPerfil()) {
+      const dados = registro.data;
+      if (dados.n > 0 && ses.ids && ses.ids[dados.n]) {
+        const identidadeCrypto = ses.ids[dados.n];
+        const normalizado = this.NormalizarPerfil(dados, dados.n, identidadeCrypto.did);
+        lista.push(
+          new IdentidadePerfil(
+            dados.n,
+            identidadeCrypto,
+            normalizado.Nome,
+            normalizado.Perfil,
+            normalizado.Rotulo
+          )
+        );
+      }
+    }
+
+    return lista.sort((primeira, segunda) => primeira.Numero - segunda.Numero);
+  }
+
+  ObterIdentidadePorDid(did) {
+    return this.ObterIdentidades().find(
+      (identidade) => identidade.IdentidadeCriptografica.did === did
+    );
+  }
+
+  ObterIdentidadesAprovadas() {
+    return this.ObterIdentidades()
+      .map((identidade) => ({
+        Identidade: identidade,
+        Credencial: this.ObterAprovacaoPorDid(identidade.IdentidadeCriptografica.did)
+      }))
+      .filter(
+        (item) =>
+          item.Credencial && PoliticaCredencial.AvaliarEstado(item.Credencial.data).Codigo !== 'no'
+      );
+  }
+
+  AvaliarEstadoIdentidade(identidade) {
+    const aprovacao = this.ObterAprovacaoPorDid(identidade.IdentidadeCriptografica.did);
+    const codigoEstado = aprovacao ? PoliticaCredencial.AvaliarEstado(aprovacao.data).Codigo : null;
+    const dadosPerfil = this.ObterDadosPerfilPorNumero(identidade.Numero);
+    const pedido = dadosPerfil ? dadosPerfil.pedido : null;
+
+    if (aprovacao && codigoEstado === 'ok') return 'aprovada';
+    if (PoliticaCredencial.PedidoEstaAberto(pedido)) return 'aguardando';
+    if (aprovacao && codigoEstado === 'warn') return 'aprovação perto de vencer';
+    if (pedido && pedido.recusa) return `reprovada: ${pedido.recusa}`;
+    if (aprovacao) return 'aprovação vencida';
+    if (pedido && !pedido.respondido) return 'pedido vencido';
+    return 'sem aprovação';
+  }
+
+  PodeSolicitarAprovacao(identidade) {
+    const estado = this.AvaliarEstadoIdentidade(identidade);
+    return estado === 'sem aprovação' || estado === 'pedido vencido';
+  }
+
+  ObterPedidosIdentidadePendentes() {
+    return this.ObterIdentidades().filter((identidade) => {
+      const dadosPerfil = this.ObterDadosPerfilPorNumero(identidade.Numero);
+      const pedido = dadosPerfil ? dadosPerfil.pedido : null;
+      const estado = this.AvaliarEstadoIdentidade(identidade);
+      const emEstadoPendente =
+        estado === 'aguardando' || estado === 'pedido vencido' || estado.startsWith('reprovada');
+      return Boolean(pedido) && !pedido.respondido && !pedido.dispensado && emEstadoPendente;
     });
-  };
+  }
+
+  async GuardarPerfil(numero, alteracoes) {
+    const registroExistente = this.ObterRegistrosPerfil().find((item) => item.data.n === numero);
+    const instanteAtual = Date.now();
+    const dadosBase = registroExistente
+      ? registroExistente.data
+      : { type: 'perfil', n: numero, pedido: null, created: instanteAtual };
+
+    await this._SalvarItem.Executar(
+      ses,
+      { ...dadosBase, ...alteracoes, updated: instanteAtual },
+      registroExistente ? registroExistente.rec.id : undefined
+    );
+  }
+
+  ConstruirDocumentoDid() {
+    const didPrincipal = ses.did;
+    return {
+      '@context': [
+        'https://www.w3.org/ns/did/v1',
+        'https://w3id.org/security/suites/ed25519-2020/v1',
+        'https://w3id.org/security/suites/x25519-2020/v1'
+      ],
+      id: didPrincipal,
+      verificationMethod: [
+        {
+          id: `${didPrincipal}#${ses.edMb}`,
+          type: 'Ed25519VerificationKey2020',
+          controller: didPrincipal,
+          publicKeyMultibase: ses.edMb
+        }
+      ],
+      authentication: [`${didPrincipal}#${ses.edMb}`],
+      assertionMethod: [`${didPrincipal}#${ses.edMb}`],
+      keyAgreement: [
+        {
+          id: `${didPrincipal}#${ses.xMb}`,
+          type: 'X25519KeyAgreementKey2020',
+          controller: didPrincipal,
+          publicKeyMultibase: ses.xMb
+        }
+      ]
+    };
+  }
+}
+/* ================= stk-carteira :: Camada de Aplicação :: Sincronização de Filas ================= */
+
+/**
+ * Caso de Uso: Sincronizar respostas das filas cifradas (credenciais, crachás e recusas).
+ */
+class CasoUsoSincronizarFilas {
+  constructor(servicoIdentidades, salvarItem, repositorio) {
+    this._ServicoIdentidades = servicoIdentidades;
+    this._SalvarItem = salvarItem;
+    this._Repositorio = repositorio;
+  }
+
+  ObterPedidosAcesso() {
+    return ses.items
+      .filter((registro) => registro.data.type === 'acesso')
+      .sort((primeiro, segundo) => segundo.data.at - primeiro.data.at);
+  }
+
+  async Executar() {
+    if (!ses) return 0;
+    let totalRespostas = 0;
+
+    for (const identidade of this._ServicoIdentidades.ObterIdentidades()) {
+      const dadosPerfil = this._ServicoIdentidades.ObterDadosPerfilPorNumero(identidade.Numero);
+      const pedido = dadosPerfil ? dadosPerfil.pedido : null;
+      if (!PoliticaCredencial.PedidoEstaAberto(pedido)) continue;
+
+      const tokens = await buscarEmissao(pedido.nonce, identidade.IdentidadeCriptografica);
+      if (!tokens) continue;
+
+      for (const token of tokens) {
+        try {
+          await this.ProcessarResposta(token, identidade);
+          totalRespostas++;
+        } catch {
+          // Ignora tokens inválidos ou duplicados
+        }
+      }
+
+      const perfilAtual = this._ServicoIdentidades.ObterDadosPerfilPorNumero(identidade.Numero);
+      if (
+        perfilAtual &&
+        perfilAtual.pedido &&
+        perfilAtual.pedido.nonce === pedido.nonce &&
+        !perfilAtual.pedido.recusa
+      ) {
+        await this._ServicoIdentidades.GuardarPerfil(identidade.Numero, {
+          pedido: { ...perfilAtual.pedido, nonce: null, respondido: Date.now() }
+        });
+      }
+      await fsApagar('fila-emissao', pedido.nonce);
+    }
+
+    const acessosAguardando = this.ObterPedidosAcesso().filter(
+      (item) => item.data.status === 'aguardando'
+    );
+    for (const acesso of acessosAguardando) {
+      const proprietario = this._ServicoIdentidades.ObterIdentidadePorDid(acesso.data.did);
+      if (!proprietario) continue;
+
+      const tokens = await buscarEmissao(acesso.data.nonce, proprietario.IdentidadeCriptografica);
+      if (!tokens) continue;
+
+      for (const token of tokens) {
+        try {
+          await this.ProcessarResposta(token, proprietario);
+          totalRespostas++;
+        } catch {
+          // Ignora tokens inválidos ou duplicados
+        }
+      }
+      await fsApagar('fila-emissao', acesso.data.nonce);
+    }
+
+    return totalRespostas;
+  }
+
+  async ProcessarResposta(token, identidade) {
+    const { header, payload } = decodeJWT(token);
+    if (header.typ === 'recusa+jwt') {
+      return this.AceitarRecusa(token, identidade);
+    }
+    if (vcType(payload) === 'BadgeCredential') {
+      return this.AceitarCracha(token);
+    }
+    return this.AceitarCredencial(token);
+  }
+
+  async AceitarCracha(token) {
+    const resultado = await verifyJWT(token, undefined, { strictSignature: false, ignoreExp: true });
+    const payload = resultado.payload;
+
+    if (resultado.header.typ !== 'vc+jwt' || !payload.vc || vcType(payload) !== 'BadgeCredential') {
+      throw new Error('Isto não é um crachá de acesso.');
+    }
+    if (!resultado.ok) {
+      throw new Error('A assinatura não confere: o crachá foi alterado.');
+    }
+    if (!this._ServicoIdentidades.ObterIdentidadePorDid(payload.sub)) {
+      throw new Error('Este crachá foi emitido para outro DID.');
+    }
+
+    const pedidoCorrespondente = this.ObterPedidosAcesso().some(
+      (item) => item.data.srvDid === resultado.did && item.data.did === payload.sub
+    );
+    if (!pedidoCorrespondente) {
+      throw new Error('Este crachá não é de um serviço a quem você pediu acesso.');
+    }
+
+    const instanteAtual = now();
+    if (payload.exp && payload.exp <= instanteAtual) {
+      throw new Error(`Este crachá venceu em ${fmtDate(payload.exp * 1000)}.`);
+    }
+    if (payload.nbf && payload.nbf > instanteAtual + PoliticaCredencial.ToleranciaRelogioSegundos) {
+      throw new Error(`Este crachá só vale a partir de ${fmtDate(payload.nbf * 1000)}.`);
+    }
+    if (this._ServicoIdentidades.ObterCredenciais().some((item) => item.data.jti === payload.jti)) {
+      throw new Error('Este crachá já está na carteira.');
+    }
+
+    const agoraMs = Date.now();
+    const nomeApp = (payload.vc.credentialSubject || {}).app;
+    await this._SalvarItem.Executar(ses, {
+      type: 'cred',
+      title: 'Crachá',
+      vtype: 'BadgeCredential',
+      jwt: resultado.tok,
+      jti: payload.jti,
+      sub: payload.sub,
+      issuerName: vcIssuerName(payload),
+      issuerDid: resultado.did,
+      iat: payload.iat,
+      exp: payload.exp || 0,
+      created: agoraMs,
+      updated: agoraMs
+    });
+
+    const acessosPendentes = this.ObterPedidosAcesso().filter(
+      (item) =>
+        item.data.srvDid === resultado.did &&
+        item.data.did === payload.sub &&
+        item.data.status === 'aguardando' &&
+        item.data.apps.includes(nomeApp)
+    );
+
+    for (const acesso of acessosPendentes) {
+      const aplicativosRestantes = acesso.data.apps.filter((app) => app !== nomeApp);
+      if (aplicativosRestantes.length > 0) {
+        await this._SalvarItem.Executar(ses, { ...acesso.data, apps: aplicativosRestantes }, acesso.rec.id);
+      } else {
+        ses.items = ses.items.filter((item) => item.rec.id !== acesso.rec.id);
+        await this._Repositorio.salvar('items', ses.items);
+      }
+    }
+
+    return 'Crachá guardado';
+  }
+
+  async AceitarCredencial(token) {
+    const resultado = await verifyJWT(token, undefined, {
+      strictSignature: false,
+      ignoreExp: true,
+      ignoreNbf: true
+    });
+    const payload = resultado.payload;
+
+    if (!payload.vc || resultado.header.typ !== 'vc+jwt') {
+      throw new Error('Isto não é uma credencial verificável.');
+    }
+    if (!resultado.ok) {
+      throw new Error('A assinatura não confere: a credencial foi alterada ou não foi emitida por quem diz.');
+    }
+
+    const proprietario = this._ServicoIdentidades.ObterIdentidadePorDid(payload.sub);
+    if (!proprietario) {
+      throw new Error('Esta credencial foi emitida para outro DID.');
+    }
+
+    const instanteAtual = now();
+    if (payload.exp && payload.exp <= instanteAtual) {
+      throw new Error(`Esta credencial venceu em ${fmtDate(payload.exp * 1000)}. Peça uma nova ao emissor.`);
+    }
+    if (payload.nbf && payload.nbf > instanteAtual + PoliticaCredencial.ToleranciaRelogioSegundos) {
+      throw new Error(`Esta credencial só vale a partir de ${fmtDate(payload.nbf * 1000)}.`);
+    }
+    if (this._ServicoIdentidades.ObterCredenciais().some((item) => item.data.jti === payload.jti)) {
+      throw new Error('Esta credencial já está na carteira.');
+    }
+
+    const dadosPerfil = this._ServicoIdentidades.ObterDadosPerfilPorNumero(proprietario.Numero);
+    if (!dadosPerfil || !dadosPerfil.pedido || dadosPerfil.pedido.gov !== resultado.did) {
+      throw new Error('Esta aprovação não veio da Governança a quem você pediu.');
+    }
+
+    const tipoCredencial = vcType(payload);
+    const agoraMs = Date.now();
+    await this._SalvarItem.Executar(ses, {
+      type: 'cred',
+      title: vcLabel(tipoCredencial),
+      vtype: tipoCredencial,
+      jwt: resultado.tok,
+      jti: payload.jti,
+      sub: payload.sub,
+      issuerName: vcIssuerName(payload),
+      issuerDid: resultado.did,
+      iat: payload.iat,
+      exp: payload.exp || 0,
+      created: agoraMs,
+      updated: agoraMs
+    });
+
+    return 'Credencial guardada';
+  }
+
+  async AceitarRecusa(token, identidade) {
+    const resultado = await verifyJWT(token, 'recusa+jwt', { strictSignature: false });
+    const payload = resultado.payload;
+
+    if (!resultado.ok) {
+      throw new Error('A assinatura da recusa não confere.');
+    }
+    if (!this._ServicoIdentidades.ObterIdentidadePorDid(payload.sub)) {
+      throw new Error('Esta recusa é para outro DID.');
+    }
+
+    const motivo = String(payload.motivo || 'Sem motivo');
+    const pedidoAcesso = this.ObterPedidosAcesso().find(
+      (item) => item.data.nonce === payload.nonce && item.data.srvDid === resultado.did
+    );
+
+    if (pedidoAcesso) {
+      await this._SalvarItem.Executar(
+        ses,
+        { ...pedidoAcesso.data, status: 'recusado', motivo },
+        pedidoAcesso.rec.id
+      );
+      return 'Recusa registrada';
+    }
+
+    const dadosPerfil = identidade
+      ? this._ServicoIdentidades.ObterDadosPerfilPorNumero(identidade.Numero)
+      : null;
+
+    if (
+      dadosPerfil &&
+      dadosPerfil.pedido &&
+      dadosPerfil.pedido.nonce === payload.nonce &&
+      dadosPerfil.pedido.gov === resultado.did
+    ) {
+      await this._ServicoIdentidades.GuardarPerfil(identidade.Numero, {
+        pedido: { ...dadosPerfil.pedido, recusa: motivo }
+      });
+      return 'Recusa registrada';
+    }
+
+    throw new Error('Não há pedido seu com este número.');
+  }
+}
+/* ================= stk-carteira :: Camada de Infraestrutura :: Composition Root (Factory Pattern) ================= */
+
+/**
+ * Container de Injeção de Dependências (Factory Pattern) da Carteira.
+ */
+class ContainerCarteira {
+  static Criar() {
+    const adaptadorCriptografia = new WebCryptoAdapter();
+    const repositorioCofre = new IndexedDbVaultRepository(
+      DB,
+      adaptadorCriptografia,
+      () => ses.vaultKey
+    );
+    const adaptadorFila = new FirestoreFilaAdapter();
+    const salvarItemCarteira = new CasoUsoSalvarItemCarteira(
+      repositorioCofre,
+      adaptadorCriptografia,
+      eventBus
+    );
+    const servicoIdentidades = new ServicoIdentidadesCarteira(salvarItemCarteira);
+    const sincronizarFilas = new CasoUsoSincronizarFilas(
+      servicoIdentidades,
+      salvarItemCarteira,
+      repositorioCofre
+    );
+
+    return Object.freeze({
+      Criptografia: adaptadorCriptografia,
+      Repositorio: repositorioCofre,
+      Fila: adaptadorFila,
+      BarramentoEventos: eventBus,
+      CarregarCarteira: new CasoUsoCarregarCarteira(repositorioCofre, eventBus),
+      SalvarItemCarteira: salvarItemCarteira,
+      SolicitarIdentidade: new CasoUsoSolicitarIdentidade(eventBus),
+      ValidarCartaoServico: new CasoUsoValidarCartaoServico(),
+      ServicoIdentidades: servicoIdentidades,
+      SincronizarFilas: sincronizarFilas
+    });
+  }
 }
 
-/* ================= identidade e mensagens ================= */
-function didDoc(){
-  const d=ses.did;
-  return{'@context':['https://www.w3.org/ns/did/v1','https://w3id.org/security/suites/ed25519-2020/v1','https://w3id.org/security/suites/x25519-2020/v1'],id:d,
-    verificationMethod:[{id:`${d}#${ses.edMb}`,type:'Ed25519VerificationKey2020',controller:d,publicKeyMultibase:ses.edMb}],
-    authentication:[`${d}#${ses.edMb}`],assertionMethod:[`${d}#${ses.edMb}`],
-    keyAgreement:[{id:`${d}#${ses.xMb}`,type:'X25519KeyAgreementKey2020',controller:d,publicKeyMultibase:ses.xMb}]};
-}
-async function renderId(){
-  const meta=await DB.get('meta');
-  $('#idDid').textContent=ses.did;$('#idDid2').textContent=ses.did;$('#idX').textContent=ses.xMb;
-  $('#idCreated').textContent=meta?'Criada em '+fmtDate(meta.created):'';
-  $('#idDoc').textContent=JSON.stringify(didDoc(),null,2);
-}
-document.querySelectorAll('[data-copyid]').forEach(b=>b.onclick=()=>copy(b.dataset.copyid==='did'?ses.did:ses.xMb));
-wireSeg($('#mSeg'),(b,i)=>{$('#mA').hidden=i!==0;$('#mB').hidden=i!==1});
-$('#mMe').onclick=()=>{$('#mTo').value=ses.xMb};
-$('#mSeal').onclick=async()=>{
-  if(!$('#mTo').value.trim()){$('#mTo').focus();return toast('Informe a chave do destinatário',true)}
-  if(!$('#mText').value){$('#mText').focus();return toast('Escreva a mensagem',true)}
-  // Depois de cifrar, o texto original sai da caixa: na tela fica só a mensagem cifrada.
-  try{$('#mSealed').value=await sealFor($('#mTo').value,$('#mText').value);$('#mText').value='';$('#mSealOut').hidden=false;toast('Mensagem cifrada')}
-  catch(e){toast(e.message,true)}
-};
-$('#mCopy').onclick=()=>copy($('#mSealed').value);
-$('#mOpen').onclick=async()=>{
-  const out=$('#mOpenOut');if(!$('#mIn').value.trim()){$('#mIn').focus();return}
-  try{const t=await openMsg($('#mIn').value);out.innerHTML=`<div class="list glass flat mt"><div class="kr"><div class="h"><small>Mensagem decifrada</small></div><div class="v">${esc(t)}</div></div></div>`}
-  catch(e){out.innerHTML=`<div class="mt">${verdictHtml(false,'Não foi possível decifrar',esc(e.message))}</div>`}
-};
+const ContainerPrincipalCarteira = ContainerCarteira.Criar();
+/* ================= stk-carteira :: Camada de Apresentação :: Controlador do Cofre ================= */
 
-boot();
+/**
+ * Controlador responsável pelo gerenciamento de anotações cifradas na aba Identidade.
+ * Cada anotação é cifrada localmente com a chave da carteira (AES-256-GCM, AAD = identificador).
+ */
+class ControladorCofre {
+  constructor(apresentador) {
+    this._Apresentador = apresentador;
+    this._TermoBusca = '';
+  }
+
+  RegistrarEventos() {
+    const campoBusca = $('#cfBusca');
+    const botaoNovaAnotacao = $('#cfNovo');
+    const listaAnotacoes = $('#cfL');
+
+    if (campoBusca) {
+      campoBusca.oninput = () => this.campoBusca_input();
+    }
+    if (botaoNovaAnotacao) {
+      botaoNovaAnotacao.onclick = () => this.botaoNovaAnotacao_click();
+    }
+    if (listaAnotacoes) {
+      listaAnotacoes.onclick = (evento) => this.listaAnotacoes_click(evento);
+    }
+  }
+
+  LimparBusca() {
+    this._TermoBusca = '';
+  }
+
+  ObterAnotacoes() {
+    if (!ses || !Array.isArray(ses.items)) {
+      return [];
+    }
+    return ses.items
+      .filter((registro) => registro.data.type === 'cofre' && registro.data.kind === 'anotacao')
+      .map((registro) => AnotacaoCofre.CriarDeRegistro(registro))
+      .sort((primeira, segunda) => segunda.DataAtualizacao - primeira.DataAtualizacao);
+  }
+
+  Renderizar() {
+    const containerLista = $('#cfL');
+    if (!containerLista || !ses) {
+      return;
+    }
+
+    const todasAnotacoes = this.ObterAnotacoes();
+    const termoNormalizado = fold(this._TermoBusca);
+    const anotacoesFiltradas = termoNormalizado
+      ? todasAnotacoes.filter((anotacao) =>
+          fold(`${anotacao.Titulo} ${anotacao.Texto}`).includes(termoNormalizado)
+        )
+      : todasAnotacoes;
+
+    const contadorElemento = $('#cfN');
+    if (contadorElemento) {
+      contadorElemento.textContent = todasAnotacoes.length
+        ? `${todasAnotacoes.length} ${todasAnotacoes.length === 1 ? 'anotação' : 'anotações'}`
+        : '';
+    }
+
+    if (anotacoesFiltradas.length === 0) {
+      const mensagemVazia = todasAnotacoes.length
+        ? 'Nada encontrado.'
+        : 'Cofre vazio. Toque em Nova anotação para guardar um texto cifrado.';
+      containerLista.innerHTML = `<div class="empty">${mensagemVazia}</div>`;
+      return;
+    }
+
+    containerLista.innerHTML = anotacoesFiltradas
+      .map((anotacao) => {
+        const identificadorSeguro = esc(anotacao.Identificador);
+        const tituloSeguro = esc(anotacao.Titulo);
+        const resumoSeguro = esc(anotacao.ObterResumoPrimeiraLinha());
+        return (
+          `<button class="tx" data-cf="${identificadorSeguro}">` +
+          `<span class="dot">${ic('note')}</span>` +
+          `<span class="t"><b>${tituloSeguro}</b><small>${resumoSeguro}</small></span>` +
+          `${ic('chev')}` +
+          `</button>`
+        );
+      })
+      .join('');
+  }
+
+  VisualizarAnotacao(identificador) {
+    const registro = ses.items.find((item) => item.rec.id === identificador);
+    if (!registro) {
+      return;
+    }
+
+    const anotacao = AnotacaoCofre.CriarDeRegistro(registro);
+    const tituloSeguro = esc(anotacao.Titulo);
+    const textoSeguro = esc(anotacao.Texto);
+    const dataFormatada = fmtDate(anotacao.DataAtualizacao);
+
+    openSheet(
+      `<div class="dhead">` +
+      `<span class="dot">${ic('note')}</span>` +
+      `<div><h3>${tituloSeguro}</h3><small>Anotação · atualizada em ${dataFormatada}</small></div>` +
+      `</div>` +
+      `<div class="list glass flat">` +
+      `<div class="kr">` +
+      `<div class="h"><small>Texto</small><span><button class="mini sm" id="cfCp" aria-label="Copiar texto" data-ic="copy"></button></span></div>` +
+      `<div class="v" id="cfTexto" style="white-space:pre-wrap">${textoSeguro}</div>` +
+      `</div>` +
+      `</div>` +
+      `<div class="pair mt">` +
+      `<button class="btn ghost" id="cfEd">Editar</button>` +
+      `<button class="btn ghost" id="cfDel" style="color:var(--out)">Apagar</button>` +
+      `</div>`
+    );
+
+    $('#cfCp').onclick = () => this.botaoCopiarTexto_click(anotacao.Texto);
+    $('#cfEd').onclick = () => this.botaoEditarAnotacao_click(identificador);
+    $('#cfDel').onclick = () => this.botaoApagarAnotacao_click(identificador, anotacao.Titulo);
+  }
+
+  AbrirFormularioEdicao(identificador) {
+    const registroExistente = identificador
+      ? ses.items.find((item) => item.rec.id === identificador)
+      : null;
+    const anotacaoExistente = registroExistente
+      ? AnotacaoCofre.CriarDeRegistro(registroExistente)
+      : null;
+
+    const tituloModal = anotacaoExistente ? 'Editar anotação' : 'Nova anotação';
+    const valorTitulo = esc(anotacaoExistente ? anotacaoExistente.Titulo : '');
+    const valorTexto = esc(anotacaoExistente ? anotacaoExistente.Texto : '');
+
+    openSheet(
+      `<h3>${tituloModal}</h3>` +
+      `<p class="sub">Fica cifrada neste aparelho e volta pelo backup. Ninguém mais vê.</p>` +
+      `<label class="f" id="cfTF" style="margin-top:0"><span>Título</span>` +
+      `<input id="cfT" value="${valorTitulo}" autocomplete="off" placeholder="Ex.: Lembretes, Ideias, Endereços"></label>` +
+      `<label class="f" id="cfXF"><span>Texto</span>` +
+      `<textarea id="cfX" rows="10" autocomplete="off">${valorTexto}</textarea></label>` +
+      `<p class="hint" id="cfH"></p>` +
+      `<button class="btn" id="cfSalvar">Salvar</button>`
+    );
+
+    $('#cfSalvar').onclick = () => this.botaoSalvarAnotacao_click(identificador, anotacaoExistente);
+  }
+
+  /* ================= Manipuladores de Eventos ================= */
+
+  campoBusca_input() {
+    this._TermoBusca = $('#cfBusca').value;
+    this.Renderizar();
+  }
+
+  botaoNovaAnotacao_click() {
+    this.AbrirFormularioEdicao(null);
+  }
+
+  listaAnotacoes_click(evento) {
+    const botaoAnotacao = evento.target.closest('[data-cf]');
+    if (botaoAnotacao) {
+      this.VisualizarAnotacao(botaoAnotacao.dataset.cf);
+    }
+  }
+
+  botaoCopiarTexto_click(texto) {
+    copy(texto, 'Texto copiado');
+  }
+
+  botaoEditarAnotacao_click(identificador) {
+    this.AbrirFormularioEdicao(identificador);
+  }
+
+  async botaoApagarAnotacao_click(identificador, titulo) {
+    const confirmado = await confirmSheet(
+      'Apagar anotação',
+      `${esc(titulo)} sai deste aparelho. Se estiver num backup antigo, volta ao restaurar.`,
+      'Apagar',
+      true
+    );
+
+    if (!confirmado) {
+      this.VisualizarAnotacao(identificador);
+      return;
+    }
+
+    ses.items = ses.items.filter((item) => item.rec.id !== identificador);
+    await this._Apresentador.PersistirItens();
+    this.Renderizar();
+    toast('Anotação apagada');
+  }
+
+  async botaoSalvarAnotacao_click(identificador, anotacaoExistente) {
+    const elementoDica = $('#cfH');
+    const exibirErro = (mensagem, elementoCampo) => {
+      elementoDica.textContent = mensagem;
+      elementoDica.classList.add('bad');
+      shake(elementoCampo);
+    };
+
+    const tituloInformado = $('#cfT').value.trim();
+    const textoInformado = $('#cfX').value.replace(/\s+$/, '');
+
+    if (!tituloInformado) {
+      return exibirErro('Dê um título à anotação.', $('#cfTF'));
+    }
+    if (!textoInformado.trim()) {
+      return exibirErro('Escreva o texto da anotação.', $('#cfXF'));
+    }
+
+    const instanteAtual = Date.now();
+    const novaAnotacao = new AnotacaoCofre(
+      identificador || '',
+      tituloInformado,
+      textoInformado,
+      anotacaoExistente ? anotacaoExistente.DataCriacao : instanteAtual,
+      instanteAtual
+    );
+
+    await this._Apresentador.SalvarItem(novaAnotacao.ParaRegistroPersistencia(), identificador);
+    closeSheet();
+    this.Renderizar();
+    toast(anotacaoExistente ? 'Anotação atualizada' : 'Anotação guardada');
+  }
+}
+/* ================= stk-carteira :: Camada de Apresentação :: Renderizador de Cartões ================= */
+
+/**
+ * Builder / View Renderer responsável pela geração segura (anti-XSS) dos cartões da Carteira.
+ */
+class RenderizadorCartoesCarteira {
+  constructor(servicoIdentidades) {
+    this._ServicoIdentidades = servicoIdentidades;
+  }
+
+  CriarHtmlCartaoPedidoIdentidade(identidade) {
+    const pedido = this._ServicoIdentidades.ObterDadosPerfilPorNumero(identidade.Numero).pedido;
+    const estado = this._ServicoIdentidades.AvaliarEstadoIdentidade(identidade);
+    const estaAberto = estado === 'aguardando';
+    const classeStatus = estaAberto ? 'warn' : 'no';
+    const textoStatus = estaAberto
+      ? 'Aguardando'
+      : pedido.recusa
+      ? `Reprovada: ${pedido.recusa}`
+      : 'Pedido vencido: peça de novo';
+
+    return (
+      `<div class="glass flat card pend idpend" data-idpend="${esc(String(identidade.Numero))}">` +
+      `<div class="kr" style="padding:0">` +
+      `<div class="h"><small>Identidade · ${esc(identidade.ObterDescricaoPerfil())}</small>` +
+      `<span class="pill ${classeStatus}">${esc(textoStatus)}</span></div>` +
+      `<div class="v">${esc(identidade.Nome || pedido.nome || 'Sem nome')}</div>` +
+      `<div class="v sub" style="margin-top:4px">${esc(shortDid(identidade.IdentidadeCriptografica.did))} · pedido em ${fmtDate(pedido.at)}</div>` +
+      `<button class="link" data-idcancel="${esc(String(identidade.Numero))}" style="margin:6px 0 0;padding:0;font-size:13px">${estaAberto ? 'Cancelar pedido' : 'Dispensar'}</button>` +
+      `</div></div>`
+    );
+  }
+
+  CriarHtmlCartaoAcesso(registro) {
+    const dados = registro.data;
+    const recusado = dados.status === 'recusado';
+    return (
+      `<div class="glass flat card pend acesso" data-acesso="${esc(dados.nonce)}">` +
+      `<div class="kr" style="padding:0">` +
+      `<div class="h"><small>Acesso a ${esc(dados.apps.join(', '))}</small>` +
+      `<span class="pill ${recusado ? 'no' : 'warn'}">${recusado ? 'Recusado: ' + esc(dados.motivo || '') : 'Aguardando'}</span></div>` +
+      `<div class="v">${esc(dados.servico)}</div>` +
+      `<div class="v sub" style="margin-top:4px">${esc(dados.perfil)} · pedido em ${fmtDate(dados.at)}</div>` +
+      `</div></div>`
+    );
+  }
+
+  CriarHtmlCartaoCracha(registro, comoDiv) {
+    const dados = registro.data;
+    const estado = PoliticaCredencial.AvaliarEstado(dados);
+    const tag = comoDiv ? 'div' : 'button';
+    const payload = decodeJWT(dados.jwt).payload;
+    const sujeito = (payload.vc && payload.vc.credentialSubject) || {};
+    const chaveCracha = cvKey(dados.jti);
+    const didSujeito = this._ServicoIdentidades.ObterSujeitoCredencial(dados);
+    const proprietario = this._ServicoIdentidades.ObterIdentidadePorDid(didSujeito);
+    const atributoId = comoDiv ? '' : `data-cid="${esc(registro.rec.id)}"`;
+
+    return (
+      `<${tag} class="cred g-BadgeCredential cracha ${estado.Codigo === 'no' ? 'dim' : ''}" ${atributoId}>` +
+      `<div class="r1"><b class="tipo">CRACHÁ: APP ${esc(sujeito.app || '')}</b>${ic('badge')}</div>` +
+      `<div class="main">${esc(sujeito.servico || dados.issuerName)}</div>` +
+      `<div class="did"><span class="mono cv" title="${esc(chaveCracha)}">${esc(chaveCracha)}</span>` +
+      `<span class="cp" role="button" tabindex="0" aria-label="Copiar cv:key" data-copydid="${esc(chaveCracha)}" data-copylabel="cv:key copiada">${ic('copy')}</span></div>` +
+      `<div class="r3"><span class="quem">Identidade: ${esc(proprietario ? proprietario.ObterDescricaoPerfil() : shortDid(didSujeito))}</span>` +
+      `<span class="pill on-card">${esc(estado.Rotulo)}</span></div></${tag}>`
+    );
+  }
+
+  CriarHtmlCartaoCredencial(registro, comoDiv) {
+    if (registro.data.vtype === 'BadgeCredential') {
+      return this.CriarHtmlCartaoCracha(registro, comoDiv);
+    }
+
+    const dados = registro.data;
+    const estado = PoliticaCredencial.AvaliarEstado(dados);
+    const tag = comoDiv ? 'div' : 'button';
+    const didSujeito = this._ServicoIdentidades.ObterSujeitoCredencial(dados);
+    const proprietario =
+      dados.vtype === 'IdentityCredential'
+        ? this._ServicoIdentidades.ObterIdentidadePorDid(didSujeito)
+        : null;
+    const rotuloTipo = proprietario ? proprietario.ObterDescricaoPerfil() : vcLabel(dados.vtype);
+    const atributoId = comoDiv ? '' : `data-cid="${esc(registro.rec.id)}"`;
+
+    return (
+      `<${tag} class="cred g-${esc(dados.vtype)}${proprietario ? ' p-' + esc(proprietario.Perfil) : ''} ${estado.Codigo === 'no' ? 'dim' : ''}" ${atributoId}>` +
+      `<div class="r1"><b class="tipo">${esc(rotuloTipo)}</b>${ic('badge')}</div>` +
+      `<div class="main">${esc(PoliticaCredencial.ExtrairTituloPrincipal(dados))}</div>` +
+      `<div class="did"><span class="mono" title="${esc(didSujeito)}">${esc(shortDid(didSujeito))}</span>` +
+      `<span class="cp" role="button" tabindex="0" aria-label="Copiar DID" data-copydid="${esc(didSujeito)}">${ic('copy')}</span></div>` +
+      `<div class="r3"><span class="emissor">${esc(dados.issuerName)}</span>` +
+      `<span class="pill on-card">${esc(estado.Rotulo)}</span></div></${tag}>`
+    );
+  }
+}
+/* ================= stk-carteira :: Camada de Apresentação :: Controlador de Apresentação ================= */
+
+/**
+ * Controlador responsável pelo fluxo de leitura de desafio e assinatura de Verifiable Presentation (vp+jwt).
+ */
+class ControladorApresentacaoCredencial {
+  constructor(servicoIdentidades) {
+    this._ServicoIdentidades = servicoIdentidades;
+  }
+
+  AbrirModal(identificadorPreSelecionado) {
+    openSheet(
+      `<h3>Apresentar credencial</h3>` +
+      `<p class="sub">Cole o desafio de quem vai verificar. Ele muda a cada vez, então uma apresentação copiada não serve de novo.</p>` +
+      `<label class="f" id="apF"><span>Desafio</span><textarea class="mono" id="apT" rows="4" spellcheck="false" placeholder="eyJhbGciOiJFZERTQSIs…"></textarea></label>` +
+      `<p class="hint" id="apH"></p><button class="btn" id="apGo">Ler desafio</button><div id="apStep"></div>`
+    );
+
+    $('#apGo').onclick = () => this.botaoLerDesafio_click(identificadorPreSelecionado);
+  }
+
+  async botaoLerDesafio_click(identificadorPreSelecionado) {
+    const elementoDica = $('#apH');
+    const exibirErro = (mensagem) => {
+      elementoDica.textContent = mensagem;
+      elementoDica.classList.add('bad');
+      shake($('#apF'));
+      $('#apStep').innerHTML = '';
+    };
+
+    elementoDica.textContent = '';
+    elementoDica.classList.remove('bad');
+
+    let resultado;
+    try {
+      resultado = await verifyJWT($('#apT').value, undefined, {
+        strictSignature: false,
+        ignoreExp: true
+      });
+    } catch (erro) {
+      return exibirErro(erro.message);
+    }
+
+    const desafio = resultado.payload;
+    if (resultado.header.typ !== 'desafio+jwt') {
+      return exibirErro('Isto não é um desafio. Peça a quem verifica para gerar um.');
+    }
+    if (!resultado.ok) {
+      return exibirErro('A assinatura do desafio não confere. Não responda.');
+    }
+    if (desafio.exp < now()) {
+      return exibirErro('Este desafio expirou. Peça um novo.');
+    }
+
+    const credenciaisValidas = this._ServicoIdentidades
+      .ObterCredenciais()
+      .filter((item) => PoliticaCredencial.EstaUtilizavel(item.data));
+
+    const credenciaisCompativeis =
+      desafio.accept && desafio.accept !== 'any'
+        ? credenciaisValidas.filter((item) => item.data.vtype === desafio.accept)
+        : credenciaisValidas;
+
+    const escolhidaInicial =
+      credenciaisCompativeis.find((item) => item.rec.id === identificadorPreSelecionado) ||
+      credenciaisCompativeis[0];
+    let identificadorSelecionado = escolhidaInicial ? escolhidaInicial.rec.id : null;
+
+    const htmlSelecao = credenciaisCompativeis.length
+      ? `<div class="sec-h">Escolha a credencial</div><div class="list glass flat" id="apC">${credenciaisCompativeis
+          .map((item) => {
+            const didSujeito = this._ServicoIdentidades.ObterSujeitoCredencial(item.data);
+            const dono = this._ServicoIdentidades.ObterIdentidadePorDid(didSujeito);
+            const prefixoPerfil = dono ? `${esc(dono.ObterDescricaoPerfil())} · ` : '';
+            return (
+              `<button class="choice" data-pk="${esc(item.rec.id)}" aria-pressed="${item.rec.id === identificadorSelecionado}">` +
+              `<span class="rd"></span><span class="t"><b>${esc(vcLabel(item.data.vtype))}: ${esc(PoliticaCredencial.ExtrairTituloPrincipal(item.data))}</b>` +
+              `<small>${prefixoPerfil}Emitida por ${esc(item.data.issuerName)}</small></span></button>`
+            );
+          })
+          .join('')}</div><button class="btn" id="apSign">Assinar e apresentar</button>`
+      : verdictHtml(
+          false,
+          'Nenhuma credencial serve',
+          'Você não tem uma credencial válida do tipo exigido. Peça uma ao emissor.'
+        );
+
+    $('#apStep').innerHTML =
+      `<div class="list glass flat mt">` +
+      `<div class="kr"><div class="h"><small>Quem pede</small></div><div class="v">${esc(desafio.name || 'Verificador')}</div>` +
+      `<div class="v mono" style="margin-top:4px">${esc(resultado.did)}</div></div>` +
+      `<div class="kr"><div class="h"><small>Para quê</small></div><div class="v">${esc(desafio.purpose || 'Não informado')}</div></div>` +
+      `<div class="kr"><div class="h"><small>O que exige</small></div><div class="v">${desafio.accept && desafio.accept !== 'any' ? esc(vcLabel(desafio.accept)) : 'Qualquer credencial'}</div></div></div>` +
+      `${htmlSelecao}<div id="apOut"></div>`;
+
+    const listaSelecao = $('#apC');
+    if (listaSelecao) {
+      listaSelecao.onclick = (evento) => {
+        const botao = evento.target.closest('[data-pk]');
+        if (!botao) return;
+        identificadorSelecionado = botao.dataset.pk;
+        listaSelecao
+          .querySelectorAll('[data-pk]')
+          .forEach((item) => item.setAttribute('aria-pressed', item === botao));
+      };
+    }
+
+    const botaoAssinar = $('#apSign');
+    if (botaoAssinar) {
+      botaoAssinar.onclick = async () => {
+        const credencialEscolhida = ses.items.find((item) => item.rec.id === identificadorSelecionado);
+        if (!credencialEscolhida) return;
+
+        const instanteAtual = now();
+        const didSujeito = this._ServicoIdentidades.ObterSujeitoCredencial(credencialEscolhida.data);
+        const dono = this._ServicoIdentidades.ObterIdentidadePorDid(didSujeito);
+        const identidadeAssinante = dono ? dono.IdentidadeCriptografica : ses;
+
+        const apresentacaoAssinada = embrulhar(
+          await signJWT(
+            'vp+jwt',
+            {
+              iss: identidadeAssinante.did,
+              sub: identidadeAssinante.did,
+              aud: resultado.did,
+              nonce: desafio.nonce,
+              iat: instanteAtual,
+              exp: instanteAtual + 300,
+              vp: {
+                '@context': VC_CONTEXT,
+                type: ['VerifiablePresentation'],
+                holder: identidadeAssinante.did,
+                verifiableCredential: [credencialEscolhida.data.jwt]
+              }
+            },
+            identidadeAssinante
+          )
+        );
+
+        $('#apOut').innerHTML =
+          `<label class="f"><span>Apresentação assinada, válida por 5 minutos</span>` +
+          `<textarea class="mono" rows="5" readonly id="apJ">${esc(apresentacaoAssinada)}</textarea></label>` +
+          `<button class="btn ghost" id="apCp">Copiar apresentação</button>`;
+        $('#apCp').onclick = () => copy(apresentacaoAssinada, 'Apresentação copiada');
+        toast('Apresentação assinada');
+      };
+    }
+  }
+}
+/* ================= stk-carteira :: Camada de Apresentação :: Apresentador (Facade) ================= */
+
+/**
+ * Apresentador Principal (Facade Pattern) da Carteira de Identidade Soberana.
+ * Coordena o ciclo de vida da interface e delega operações para serviços e controladores especializados.
+ */
+class ApresentadorCarteira {
+  constructor(container) {
+    this._Container = container;
+    this._ServicoIdentidades = container.ServicoIdentidades;
+    this._SincronizadorFilas = container.SincronizarFilas;
+    this._RenderizadorCartoes = new RenderizadorCartoesCarteira(container.ServicoIdentidades);
+    this._ControladorApresentacao = new ControladorApresentacaoCredencial(container.ServicoIdentidades);
+    this.Cofre = new ControladorCofre(this);
+  }
+
+  /* ================= Ciclo de Vida e Persistência ================= */
+
+  async CarregarSessao() {
+    await this._Container.CarregarCarteira.Executar(ses, (numero) =>
+      this._ServicoIdentidades.DerivarPerfil(numero)
+    );
+  }
+
+  EntrarNaAplicacao() {
+    if (ses.purged) {
+      const mensagemPurga = ses.purged === 1 ? 'cartão antigo removido' : 'cartões antigos removidos';
+      toast(`${ses.purged} ${mensagemPurga}`);
+    }
+    this.RenderizarIdentidade();
+    this.Cofre.Renderizar();
+    mountCommonSettings($('#commonSet'));
+    setView('vCreds');
+    iniciarFilas(() => this.SincronizarFilas());
+  }
+
+  AoTrocarVisao(visao) {
+    if (visao === 'vCreds') {
+      this.RenderizarCredenciais();
+    }
+  }
+
+  AoBloquearSessao() {
+    pararFilas();
+    ['#cList', '#mOpenOut', '#cfL'].forEach((seletor) => {
+      const elemento = $(seletor);
+      if (elemento) elemento.innerHTML = '';
+    });
+    ['#mSealed', '#mText', '#mIn', '#mTo', '#cfBusca'].forEach((seletor) => {
+      const elemento = $(seletor);
+      if (elemento) elemento.value = '';
+    });
+    this.Cofre.LimparBusca();
+    const saidaCifragem = $('#mSealOut');
+    if (saidaCifragem) saidaCifragem.hidden = true;
+  }
+
+  async ExportarDadosBackup() {
+    return (await DB.get('items')) || [];
+  }
+
+  async ImportarDadosBackup(registros) {
+    let totalCredenciais = 0;
+    let totalAnotacoes = 0;
+
+    for (const registro of registros || []) {
+      try {
+        const dadosDecifrados = await unseal(ses.vaultKey, registro, registro.id);
+        if (PoliticaRetencaoCarteira.DeveRemover(dadosDecifrados)) continue;
+
+        const indiceExistente = ses.items.findIndex((item) => item.rec.id === registro.id);
+        if (indiceExistente >= 0) {
+          ses.items[indiceExistente] = { rec: registro, data: dadosDecifrados };
+        } else {
+          ses.items.push({ rec: registro, data: dadosDecifrados });
+        }
+
+        if (dadosDecifrados.type === 'cofre') {
+          if (dadosDecifrados.kind === 'anotacao') totalAnotacoes++;
+        } else if (PoliticaRetencaoCarteira.DeveManter(dadosDecifrados)) {
+          totalCredenciais++;
+        }
+      } catch {
+        // Ignora registros corrompidos ou de outra chave
+      }
+    }
+
+    for (const registroPerfil of this._ServicoIdentidades.ObterRegistrosPerfil()) {
+      const numero = registroPerfil.data.n;
+      if (numero > 0 && !ses.ids[numero]) {
+        ses.ids[numero] = await this._ServicoIdentidades.DerivarPerfil(numero);
+      }
+    }
+
+    await this.PersistirItens();
+    this.RenderizarCredenciais();
+    this.Cofre.Renderizar();
+
+    const textoCredenciais = totalCredenciais === 1 ? 'credencial restaurada' : 'credenciais restauradas';
+    const textoAnotacoes = totalAnotacoes
+      ? ` e ${totalAnotacoes} ${totalAnotacoes === 1 ? 'anotação' : 'anotações'} do cofre`
+      : '';
+    return `${totalCredenciais} ${textoCredenciais}${textoAnotacoes}`;
+  }
+
+  async PersistirItens() {
+    await this._Container.Repositorio.salvar('items', ses.items);
+  }
+
+  async SalvarItem(dados, identificador) {
+    await this._Container.SalvarItemCarteira.Executar(ses, dados, identificador);
+  }
+
+  /* ================= Renderização Principal ================= */
+
+  RenderizarCredenciais() {
+    if (!ses) return;
+
+    const credenciais = this._ServicoIdentidades.ObterCredenciais();
+    const pedidosAcesso = this._SincronizadorFilas.ObterPedidosAcesso();
+    const pedidosIdentidade = this._ServicoIdentidades.ObterPedidosIdentidadePendentes();
+
+    $('#cNote').hidden = !credenciais.length;
+
+    if (!credenciais.length && !pedidosAcesso.length && !pedidosIdentidade.length) {
+      $('#cList').innerHTML =
+        `<div class="glass flat card"><b>A carteira ainda não tem credenciais</b><ol class="steps">` +
+        `<li><span>Toque em <b>+</b> e escolha <b>Solicitar aprovação de identidade</b>. O pedido é assinado e prova que você controla o DID.</span></li>` +
+        `<li><span>O pedido vai pela fila para a <b>Governança Systekna</b>, que confere e aprova a identidade.</span></li>` +
+        `<li><span>A aprovação volta sozinha pela fila e fica cifrada aqui.</span></li></ol></div>`;
+      return;
+    }
+
+    const htmlPedidosId = pedidosIdentidade
+      .map((id) => this._RenderizadorCartoes.CriarHtmlCartaoPedidoIdentidade(id))
+      .join('');
+    const htmlAcessos = pedidosAcesso
+      .map((item) => this._RenderizadorCartoes.CriarHtmlCartaoAcesso(item))
+      .join('');
+    const htmlCredenciais = credenciais
+      .map((item) => this._RenderizadorCartoes.CriarHtmlCartaoCredencial(item, false))
+      .join('');
+
+    $('#cList').innerHTML = `<div class="creds">${htmlPedidosId}${htmlAcessos}${htmlCredenciais}</div>`;
+  }
+
+  async RenderizarIdentidade() {
+    const metadados = await DB.get('meta');
+    $('#idDid').textContent = ses.did;
+    $('#idDid2').textContent = ses.did;
+    $('#idX').textContent = ses.xMb;
+    $('#idCreated').textContent = metadados ? `Criada em ${fmtDate(metadados.created)}` : '';
+    $('#idDoc').textContent = JSON.stringify(
+      this._ServicoIdentidades.ConstruirDocumentoDid(),
+      null,
+      2
+    );
+  }
+
+  CopiarDidDoCartao(evento) {
+    const botaoCopiar = evento.target.closest('[data-copydid]');
+    if (!botaoCopiar) return false;
+    if (evento.type === 'keydown' && evento.key !== 'Enter' && evento.key !== ' ') return false;
+    evento.preventDefault();
+    evento.stopPropagation();
+    copy(botaoCopiar.dataset.copydid, botaoCopiar.dataset.copylabel || 'DID copiado');
+    return true;
+  }
+
+  /* ================= Ações e Fluxos Delegados ================= */
+
+  async CancelarPedidoIdentidade(numero) {
+    const dadosPerfil = this._ServicoIdentidades.ObterDadosPerfilPorNumero(numero);
+    const pedido = dadosPerfil ? dadosPerfil.pedido : null;
+    if (!pedido) return;
+
+    const estaAberto = PoliticaCredencial.PedidoEstaAberto(pedido);
+    if (estaAberto) {
+      const confirmado = await confirmSheet(
+        'Cancelar pedido',
+        'O pedido sai da fila da Governança. Se ela já tiver aberto o pedido, a resposta não chega mais aqui. Depois você pode pedir de novo.',
+        'Cancelar pedido',
+        true
+      );
+      if (!confirmado) return;
+      if (pedido.nonce) await fsApagar('fila-solicitacao', pedido.nonce);
+    }
+
+    const novoPedido = pedido.recusa ? { ...pedido, dispensado: true } : null;
+    await this._ServicoIdentidades.GuardarPerfil(numero, { pedido: novoPedido });
+    this.RenderizarCredenciais();
+    toast(estaAberto ? 'Pedido cancelado' : 'Aviso dispensado');
+  }
+
+  async SincronizarFilas() {
+    const totalRespostas = await this._SincronizadorFilas.Executar();
+    if (totalRespostas > 0) {
+      this.RenderizarCredenciais();
+      this.RenderizarIdentidade();
+      toast(totalRespostas === 1 ? 'Chegou 1 resposta' : `Chegaram ${totalRespostas} respostas`);
+    }
+    return totalRespostas;
+  }
+
+  async BuscarRespostasAgora() {
+    closeSheet();
+    try {
+      const total = await this.SincronizarFilas();
+      if (!total) toast('Nenhuma resposta nova');
+    } catch (erro) {
+      toast(erro.message, true);
+    }
+  }
+
+  AbrirMenuAcoes() {
+    const criarLinha = (acao, icone, titulo, subtitulo) =>
+      `<button class="tx" data-act="${acao}"><span class="dot">${ic(icone)}</span>` +
+      `<span class="t"><b>${titulo}</b><small>${subtitulo}</small></span>${ic('chev')}</button>`;
+
+    openSheet(
+      `<h3>O que você quer fazer?</h3><div class="list glass flat" style="margin-top:12px">` +
+      `${criarLinha('ask', 'send', 'Solicitar aprovação de identidade', 'Envia o pedido assinado à Governança')}` +
+      `${criarLinha('access', 'badge', 'Solicitar acesso a um app', 'Escolhe o serviço e pede o crachá')}` +
+      `${criarLinha('get', 'inbox', 'Buscar respostas', 'Aprovações, crachás e recusas que chegaram nas filas')}` +
+      `${criarLinha('show', 'scan', 'Apresentar credencial', 'Responde ao desafio de quem verifica')}</div>`
+    );
+
+    $('#sheetBody').onclick = (evento) => this.menuAcoes_click(evento);
+  }
+
+  menuAcoes_click(evento) {
+    const botao = evento.target.closest('[data-act]');
+    if (!botao) return;
+
+    const acoes = {
+      ask: () => this.AbrirSolicitacaoIdentidade(),
+      access: () => this.AbrirSolicitacaoAcesso(),
+      get: () => this.BuscarRespostasAgora(),
+      show: () => this.AbrirApresentacaoCredencial(null)
+    };
+
+    const manipulador = acoes[botao.dataset.act];
+    if (typeof manipulador === 'function') manipulador();
+  }
+
+  AbrirApresentacaoCredencial(identificadorPreSelecionado) {
+    this._ControladorApresentacao.AbrirModal(identificadorPreSelecionado);
+  }
+
+  VisualizarCredencial(identificador) {
+    const registro = ses.items.find((item) => item.rec.id === identificador);
+    if (!registro) return;
+
+    const dados = registro.data;
+    const payload = decodeJWT(dados.jwt).payload;
+    const estado = PoliticaCredencial.AvaliarEstado(dados);
+    const linhasAfirmacoes = vcClaims(payload)
+      .map(
+        ([chave, valor]) =>
+          `<div class="kr"><div class="h"><small>${esc(chave)}</small></div><div class="v">${esc(fmtVal(valor))}</div></div>`
+      )
+      .join('');
+
+    openSheet(
+      `${this._RenderizadorCartoes.CriarHtmlCartaoCredencial(registro, true)}` +
+      `<div class="sec-h">Afirmações</div><div class="list glass flat">${linhasAfirmacoes || '<div class="empty">Sem afirmações.</div>'}</div>` +
+      `<div class="sec-h">Origem</div><div class="list glass flat">` +
+      `<div class="kr"><div class="h"><small>Emissor</small></div><div class="v">${esc(dados.issuerName)}</div>` +
+      `<div class="v mono" style="margin-top:4px">${esc(dados.issuerDid)}</div></div>` +
+      `<div class="kr"><div class="h"><small>Emitida em</small><span class="pill ${estado.Codigo}">${esc(estado.Rotulo)}</span></div>` +
+      `<div class="v">${payload.iat ? fmtDate(payload.iat * 1000) : 'Não informado'}</div></div></div>` +
+      `<details class="raw"><summary>Ver credencial (JWT)</summary><p>É este texto que o emissor assinou. Sozinho, ele não serve como prova de posse.</p><pre class="mono">${esc(dados.jwt)}</pre></details>` +
+      `<button class="btn" id="scP">Apresentar</button>` +
+      `<button class="btn ghost" id="scD" style="color:var(--out)">Remover da carteira</button>`
+    );
+
+    $('#sheetBody').onclick = (evento) => this.CopiarDidDoCartao(evento);
+    $('#scP').onclick = () => this.AbrirApresentacaoCredencial(identificador);
+    $('#scD').onclick = async () => {
+      const confirmado = await confirmSheet(
+        'Remover credencial',
+        'Ela sai desta carteira. O registro no emissor continua igual, e você pode pedir outra.',
+        'Remover',
+        true
+      );
+      if (!confirmado) return;
+      ses.items = ses.items.filter((item) => item.rec.id !== identificador);
+      await this.PersistirItens();
+      this.RenderizarCredenciais();
+      toast('Credencial removida');
+    };
+  }
+
+  AbrirSolicitacaoIdentidade() {
+    const identidadesElegiveis = this._ServicoIdentidades
+      .ObterIdentidades()
+      .filter((id) => this._ServicoIdentidades.PodeSolicitarAprovacao(id));
+    let selecaoAtual = identidadesElegiveis.length ? identidadesElegiveis[0].Numero : 'novo';
+
+    const criarOpcao = (identidade) =>
+      `<button class="choice" data-n="${esc(String(identidade.Numero))}" aria-pressed="${identidade.Numero === selecaoAtual}">` +
+      `<span class="rd"></span><span class="t"><b>${esc(identidade.Nome || 'Sem nome')} · ${esc(identidade.ObterDescricaoPerfil())}</b>` +
+      `<small>${esc(this._ServicoIdentidades.AvaliarEstadoIdentidade(identidade))} · ${esc(shortDid(identidade.IdentidadeCriptografica.did))}</small></span></button>`;
+
+    const opcoesPerfis = Object.entries(IdentidadePerfil.PerfisDisponiveis)
+      .map(([chave, rotulo]) => `<option value="${esc(chave)}">${esc(rotulo)}</option>`)
+      .join('');
+
+    openSheet(
+      `<h3>Solicitar aprovação de identidade</h3>` +
+      `<p class="sub">Escolha a identidade ou crie uma nova. Todas saem das suas 12 palavras, cada uma com um DID próprio.</p>` +
+      `<div class="list glass flat" id="aqL">${identidadesElegiveis.map(criarOpcao).join('')}` +
+      `<button class="choice" data-n="novo" aria-pressed="${selecaoAtual === 'novo'}"><span class="rd"></span>` +
+      `<span class="t"><b>+ Nova identidade</b><small>Nome e perfil novos, com um DID novo</small></span></button></div>` +
+      `<label class="f" id="aqNF"><span>Nome</span><input id="aqN" autocomplete="name" placeholder="Como deve aparecer na identidade"></label>` +
+      `<label class="f"><span>Perfil</span><select id="aqP">${opcoesPerfis}</select></label>` +
+      `<label class="f" id="aqRF" hidden><span>Nome do perfil</span><input id="aqR" autocomplete="off" placeholder="Ex.: Clube, Associação, Igreja"></label>` +
+      `<label class="f" id="aqEF"><span>Governança</span><select id="aqE"><option value="">Buscando…</option></select></label>` +
+      `<p class="hint" id="aqEH">O pedido vai cifrado pela fila: só essa Governança consegue ler.</p>` +
+      `<label class="f"><span>Observação (opcional)</span><input id="aqO" autocomplete="off"></label>` +
+      `<button class="btn" id="aqGo">Enviar pedido</button>`
+    );
+
+    let governancasDisponiveis = [];
+    lerDiretorio('governanca')
+      .then((lista) => {
+        governancasDisponiveis = lista;
+        if (!$('#aqE')) return;
+        $('#aqE').innerHTML = lista.length
+          ? lista
+              .map(
+                (gov) =>
+                  `<option value="${esc(gov.did)}">${esc(gov.name || 'Governança')} · ${esc(shortDid(gov.did))} · ${fmtDate(gov.iat * 1000)}</option>`
+              )
+              .join('')
+          : '<option value="">Nenhuma Governança publicada</option>';
+        const padrao = GOVERNANCA_PADRAO.did && lista.find((gov) => gov.did === GOVERNANCA_PADRAO.did);
+        if (padrao) $('#aqE').value = padrao.did;
+      })
+      .catch((erro) => {
+        if ($('#aqE')) $('#aqE').innerHTML = `<option value="">${esc(erro.message)}</option>`;
+      });
+
+    const preencherFormulario = () => {
+      const selecionada = identidadesElegiveis.find((item) => item.Numero === selecaoAtual);
+      $('#aqN').value = selecionada ? selecionada.Nome : '';
+      $('#aqP').value = selecionada ? selecionada.Perfil : 'identidade';
+      $('#aqR').value = selecionada ? selecionada.Rotulo : '';
+      $('#aqRF').hidden = $('#aqP').value !== 'personalizada';
+    };
+
+    preencherFormulario();
+    $('#aqP').onchange = () => { $('#aqRF').hidden = $('#aqP').value !== 'personalizada'; };
+    $('#aqL').onclick = (evento) => {
+      const botao = evento.target.closest('[data-n]');
+      if (!botao) return;
+      selecaoAtual = botao.dataset.n === 'novo' ? 'novo' : Number(botao.dataset.n);
+      $('#aqL').querySelectorAll('[data-n]').forEach((item) => item.setAttribute('aria-pressed', item === botao));
+      preencherFormulario();
+    };
+
+    $('#aqGo').onclick = async () => {
+      const nome = $('#aqN').value.trim();
+      const perfil = $('#aqP').value;
+      const rotulo = perfil === 'personalizada' ? $('#aqR').value.trim() : '';
+
+      if (!nome) { shake($('#aqNF')); $('#aqN').focus(); return; }
+      if (perfil === 'personalizada' && !rotulo) { shake($('#aqRF')); $('#aqR').focus(); return; }
+
+      const governanca = governancasDisponiveis.find((gov) => gov.did === $('#aqE').value);
+      const elementoDica = $('#aqEH');
+      if (!governanca) {
+        elementoDica.textContent = 'Escolha a Governança. Sem conexão, o pedido não sai.';
+        elementoDica.classList.add('bad');
+        shake($('#aqEF'));
+        return;
+      }
+
+      elementoDica.classList.remove('bad');
+      $('#aqGo').disabled = true;
+
+      try {
+        await this._Container.SolicitarIdentidade.Executar({
+          selecao: selecaoAtual,
+          nome,
+          perfil,
+          rotulo,
+          observacao: $('#aqO').value.trim(),
+          governanca,
+          sessao: ses,
+          obterPerfis: () => this._ServicoIdentidades.ObterRegistrosPerfil(),
+          derivarPerfil: (numero) => this._ServicoIdentidades.DerivarPerfil(numero),
+          guardarPerfil: (numero, alteracoes) => this._ServicoIdentidades.GuardarPerfil(numero, alteracoes)
+        });
+      } catch (erro) {
+        $('#aqGo').disabled = false;
+        if (piiProblem({ nome, perfil: rotulo })) return toast(erro.message, true);
+        elementoDica.textContent = erro.message;
+        elementoDica.classList.add('bad');
+        return;
+      }
+
+      closeSheet();
+      this.RenderizarIdentidade();
+      this.RenderizarCredenciais();
+      toast(`Pedido enviado à ${governanca.name || 'Governança'}`);
+    };
+  }
+
+  AbrirSolicitacaoAcesso() {
+    openSheet(
+      `<h3>Solicitar acesso a um app</h3>` +
+      `<p class="sub">Escolha o serviço. A carteira lê o cartão dele e confere que o serviço foi aprovado pela mesma Governança que aprovou a sua identidade.</p>` +
+      `<div class="list glass flat" id="paS"><div class="empty">Buscando serviços…</div></div>` +
+      `<p class="hint" id="paH"></p><div id="paStep"></div>`
+    );
+
+    let servicosDisponiveis = [];
+    lerDiretorio('servico')
+      .then((lista) => {
+        servicosDisponiveis = lista.filter((item) => typeof item.payload.cartao === 'string');
+        if (!$('#paS')) return;
+        $('#paS').innerHTML = servicosDisponiveis.length
+          ? servicosDisponiveis
+              .map(
+                (servico) =>
+                  `<button class="choice" data-srv="${esc(servico.did)}" aria-pressed="false"><span class="rd"></span>` +
+                  `<span class="t"><b>${esc(servico.name || 'Serviço')}</b><small class="mono">${esc(shortDid(servico.did))}</small></span></button>`
+              )
+              .join('')
+          : '<div class="empty">Nenhum serviço publicado ainda.</div>';
+      })
+      .catch((erro) => {
+        if ($('#paS')) $('#paS').innerHTML = `<div class="empty">${esc(erro.message)}</div>`;
+      });
+
+    $('#paS').onclick = (evento) => {
+      const botao = evento.target.closest('[data-srv]');
+      if (!botao) return;
+      $('#paS').querySelectorAll('[data-srv]').forEach((item) => item.setAttribute('aria-pressed', item === botao));
+      const servico = servicosDisponiveis.find((item) => item.did === botao.dataset.srv);
+      if (servico) this.CarregarCartaoServico(servico);
+    };
+  }
+
+  async CarregarCartaoServico(servico) {
+    const elementoDica = $('#paH');
+    const exibirErro = (mensagem) => {
+      elementoDica.textContent = mensagem;
+      elementoDica.classList.add('bad');
+      $('#paStep').innerHTML = '';
+    };
+
+    elementoDica.textContent = '';
+    elementoDica.classList.remove('bad');
+
+    let validacao;
+    try {
+      validacao = await this._Container.ValidarCartaoServico.Executar(
+        servico,
+        this._ServicoIdentidades.ObterIdentidadesAprovadas()
+      );
+    } catch (erro) {
+      return exibirErro(erro.message);
+    }
+
+    const { DidServico, Cartao, AplicativoUnico, ListaAplicativos, IdentidadesCompativeis } = validacao;
+    const marcadoPadrao = AplicativoUnico ? 'true' : 'false';
+    const catalogoPorNome = new Map(
+      (Array.isArray(Cartao.catalogo) ? Cartao.catalogo : []).map((app) => [String(app.nome), app])
+    );
+
+    const obterDetalhesApp = (nomeAplicativo) => {
+      const aplicativo = catalogoPorNome.get(nomeAplicativo);
+      if (!aplicativo) return '';
+      const funcoes = (aplicativo.funcoes || []).map((funcao) => String(funcao.nome));
+      const grupos = (aplicativo.grupos || []).map((grupo) => String(grupo.nome));
+      return [
+        funcoes.length ? `Funcionalidades: ${funcoes.join(', ')}` : '',
+        grupos.length ? `Grupos: ${grupos.join(', ')}` : ''
+      ]
+        .filter(Boolean)
+        .map((texto) => `<small class="blk">${esc(texto)}</small>`)
+        .join('');
+    };
+
+    const tituloVeredito = AplicativoUnico
+      ? `${AplicativoUnico} · ${Cartao.name || 'Serviço'}`
+      : Cartao.name || 'Serviço';
+
+    $('#paStep').innerHTML =
+      `${verdictHtml(true, esc(tituloVeredito), 'Serviço aprovado pela Governança da sua identidade.')}` +
+      `<div class="sec-h">Apps</div>` +
+      `<div class="list glass flat" id="paApps">${ListaAplicativos.map(
+        (nomeApp) =>
+          `<button class="choice" data-app="${esc(nomeApp)}" aria-pressed="${marcadoPadrao}">` +
+          `<span class="rd"></span><span class="t"><b>${esc(nomeApp)}</b>${obterDetalhesApp(nomeApp)}</span></button>`
+      ).join('')}</div>` +
+      `<label class="f"><span>Identidade que vai usar o crachá</span>` +
+      `<select id="paI">${IdentidadesCompativeis.map(
+        (item) =>
+          `<option value="${esc(String(item.Identidade.Numero))}">${esc(PoliticaCredencial.ExtrairTituloPrincipal(item.Credencial.data))} · ${esc(item.Identidade.ObterDescricaoPerfil())}</option>`
+      ).join('')}</select></label>` +
+      `<button class="btn" id="paGo">Enviar pedido</button>`;
+
+    $('#paApps').onclick = (evento) => {
+      const botao = evento.target.closest('[data-app]');
+      if (botao) botao.setAttribute('aria-pressed', botao.getAttribute('aria-pressed') !== 'true');
+    };
+
+    $('#paGo').onclick = async () => {
+      const aplicativosEscolhidos = [...$('#paApps').querySelectorAll('[aria-pressed="true"]')].map(
+        (botao) => botao.dataset.app
+      );
+      if (!aplicativosEscolhidos.length) return toast('Escolha ao menos um app', true);
+
+      const numeroEscolhido = Number($('#paI').value);
+      const selecionado =
+        IdentidadesCompativeis.find((item) => item.Identidade.Numero === numeroEscolhido) ||
+        IdentidadesCompativeis[0];
+
+      const identidadeCrypto = selecionado.Identidade.IdentidadeCriptografica;
+      const instanteAtual = now();
+      const numeroUnico = b64u.enc(rnd(16));
+
+      const tokenPedido = await signJWT(
+        'pedido+jwt',
+        {
+          iss: identidadeCrypto.did,
+          sub: identidadeCrypto.did,
+          aud: DidServico,
+          name: PoliticaCredencial.ExtrairTituloPrincipal(selecionado.Credencial.data),
+          perfil: selecionado.Identidade.ObterDescricaoPerfil(),
+          wanted: 'BadgeCredential',
+          apps: aplicativosEscolhidos,
+          identidade: selecionado.Credencial.data.jwt,
+          servico: Cartao.name || '',
+          note: '',
+          x: identidadeCrypto.xMb,
+          nonce: numeroUnico,
+          iat: instanteAtual,
+          exp: instanteAtual + 7 * 86400
+        },
+        identidadeCrypto
+      );
+
+      $('#paGo').disabled = true;
+      try {
+        await enviarSolicitacao(servico, tokenPedido, numeroUnico);
+      } catch (erro) {
+        $('#paGo').disabled = false;
+        return toast(erro.message, true);
+      }
+
+      await this.SalvarItem({
+        type: 'acesso',
+        nonce: numeroUnico,
+        servico: Cartao.name || 'Serviço',
+        srvDid: DidServico,
+        apps: aplicativosEscolhidos,
+        did: identidadeCrypto.did,
+        perfil: selecionado.Identidade.ObterDescricaoPerfil(),
+        status: 'aguardando',
+        at: Date.now()
+      });
+
+      closeSheet();
+      this.RenderizarCredenciais();
+      toast(`Pedido enviado a ${Cartao.name || 'o serviço'}`);
+    };
+  }
+}
+
+const ApresentadorPrincipalCarteira = new ApresentadorCarteira(ContainerPrincipalCarteira);
+
+const APP = {
+  db: 'systekna-carteira',
+  dominio: '',
+  label: 'Carteira',
+  dataKeys: ['items'],
+  createdMsg: 'Carteira criada',
+  autoDefault: 3,
+  importHint: 'Junta as credenciais do backup às que já estão aqui',
+  howHtml:
+    `<p><b>12 palavras.</b> São 128 bits de aleatoriedade no padrão BIP39. Delas saem, por HKDF, a chave Ed25519 que forma o seu DID e assina, a chave X25519 que recebe mensagens cifradas e a chave AES-256-GCM que cifra a carteira.</p>` +
+    `<p><b>Pedido.</b> Para receber uma credencial, a carteira assina um pedido com a sua chave.</p>` +
+    `<p><b>Credencial.</b> Afirmação assinada pela chave do emissor e cifrada localmente.</p>` +
+    `<p><b>Apresentação.</b> Resposta assinada a um desafio único do verificador.</p>`,
+  load: () => ApresentadorPrincipalCarteira.CarregarSessao(),
+  enter: () => ApresentadorPrincipalCarteira.EntrarNaAplicacao(),
+  onView: (visao) => ApresentadorPrincipalCarteira.AoTrocarVisao(visao),
+  onLock: () => ApresentadorPrincipalCarteira.AoBloquearSessao(),
+  exportData: () => ApresentadorPrincipalCarteira.ExportarDadosBackup(),
+  importData: (registros) => ApresentadorPrincipalCarteira.ImportarDadosBackup(registros)
+};
+/* ================= stk-carteira :: Camada de Apresentação :: CredenciaisViewModel (MVVM) ================= */
+
+/**
+ * ViewModel responsável pelos comandos da aba Credenciais e barra de ações principal.
+ */
+class CredenciaisViewModel {
+  constructor(apresentador) {
+    this._Apresentador = apresentador;
+  }
+
+  VincularEventos() {
+    $('#dockAdd').onclick = () => this.botaoAdicionar_click();
+    $('#dockShow').onclick = () => this.botaoApresentar_click();
+    $('#cList').onclick = (evento) => this.listaCredenciais_click(evento);
+    $('#cList').addEventListener('keydown', (evento) => this.listaCredenciais_keydown(evento));
+  }
+
+  botaoAdicionar_click() {
+    this._Apresentador.AbrirMenuAcoes();
+  }
+
+  botaoApresentar_click() {
+    this._Apresentador.AbrirApresentacaoCredencial(null);
+  }
+
+  listaCredenciais_click(evento) {
+    if (this._Apresentador.CopiarDidDoCartao(evento)) return;
+
+    const botaoCancelar = evento.target.closest('[data-idcancel]');
+    if (botaoCancelar) {
+      this._Apresentador.CancelarPedidoIdentidade(Number(botaoCancelar.dataset.idcancel));
+      return;
+    }
+
+    const botaoCredencial = evento.target.closest('[data-cid]');
+    if (botaoCredencial) {
+      this._Apresentador.VisualizarCredencial(botaoCredencial.dataset.cid);
+    }
+  }
+
+  listaCredenciais_keydown(evento) {
+    if (evento.target.closest('[data-copydid]')) {
+      this._Apresentador.CopiarDidDoCartao(evento);
+    }
+  }
+}
+/* ================= stk-carteira :: Camada de Apresentação :: MensagensCifradasViewModel (MVVM) ================= */
+
+/**
+ * ViewModel responsável pelos comandos de cifragem, decifragem e cópia de chaves na aba Identidade.
+ */
+class MensagensCifradasViewModel {
+  VincularEventos() {
+    wireSeg($('#mSeg'), (botao, indice) => {
+      $('#mA').hidden = indice !== 0;
+      $('#mB').hidden = indice !== 1;
+    });
+
+    $('#mMe').onclick = () => this.botaoUsarMinhaChave_click();
+    $('#mSeal').onclick = () => this.botaoCifrarMensagem_click();
+    $('#mCopy').onclick = () => this.botaoCopiarMensagemCifrada_click();
+    $('#mOpen').onclick = () => this.botaoDecifrarMensagem_click();
+
+    document.querySelectorAll('[data-copyid]').forEach((botao) => {
+      botao.onclick = () => this.botaoCopiarIdentidade_click(botao);
+    });
+  }
+
+  botaoUsarMinhaChave_click() {
+    $('#mTo').value = ses.xMb;
+  }
+
+  async botaoCifrarMensagem_click() {
+    const destinatario = $('#mTo').value.trim();
+    const mensagem = $('#mText').value;
+
+    if (!destinatario) {
+      $('#mTo').focus();
+      return toast('Informe a chave do destinatário', true);
+    }
+    if (!mensagem) {
+      $('#mText').focus();
+      return toast('Escreva a mensagem', true);
+    }
+
+    try {
+      $('#mSealed').value = await sealFor(destinatario, mensagem);
+      $('#mText').value = '';
+      $('#mSealOut').hidden = false;
+      toast('Mensagem cifrada');
+    } catch (erro) {
+      toast(erro.message, true);
+    }
+  }
+
+  botaoCopiarMensagemCifrada_click() {
+    copy($('#mSealed').value);
+  }
+
+  async botaoDecifrarMensagem_click() {
+    const containerSaida = $('#mOpenOut');
+    const mensagemCifrada = $('#mIn').value.trim();
+
+    if (!mensagemCifrada) {
+      $('#mIn').focus();
+      return;
+    }
+
+    try {
+      const textoDecifrado = await openMsg(mensagemCifrada);
+      containerSaida.innerHTML =
+        `<div class="list glass flat mt"><div class="kr">` +
+        `<div class="h"><small>Mensagem decifrada</small></div>` +
+        `<div class="v">${esc(textoDecifrado)}</div></div></div>`;
+    } catch (erro) {
+      containerSaida.innerHTML =
+        `<div class="mt">${verdictHtml(false, 'Não foi possível decifrar', esc(erro.message))}</div>`;
+    }
+  }
+
+  botaoCopiarIdentidade_click(botao) {
+    copy(botao.dataset.copyid === 'did' ? ses.did : ses.xMb);
+  }
+}
+/* ================= stk-carteira :: Program (Bootstrap) ================= */
+
+/**
+ * Classe de inicialização (Composition Root / Bootstrap) da Carteira (MVVM).
+ */
+class ProgramaCarteira {
+  Iniciar() {
+    ApresentadorPrincipalCarteira.Cofre.RegistrarEventos();
+
+    const viewModels = [
+      new CredenciaisViewModel(ApresentadorPrincipalCarteira),
+      new MensagensCifradasViewModel()
+    ];
+
+    viewModels.forEach((viewModel) => viewModel.VincularEventos());
+    boot();
+  }
+}
+
+const ProgramaPrincipalCarteira = new ProgramaCarteira();
+ProgramaPrincipalCarteira.Iniciar();
 </script>
 </body>
 </html>

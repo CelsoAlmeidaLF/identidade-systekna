@@ -173,7 +173,7 @@ let pedidoCambio = '';
 test('o pedido sai assinado pela identidade escolhida, com a aprovação dela, e fica aguardando', async () => {
   pedidoCambio = await pedirAcesso(['Câmbio'], 1);
   const p = payloadDe(pedidoCambio);
-  expect(p.x).toBe(await carteira.evaluate(d => idDoDid(d).id.xMb, didProf));
+  expect(p.x).toBe(await carteira.evaluate(d => ContainerPrincipalCarteira.ServicoIdentidades.ObterIdentidadePorDid(d).IdentidadeCriptografica.xMb, didProf));
   expect([p.iss, p.aud, p.apps, p.perfil, p.name, p.wanted]).toEqual([didProf, didSrv, ['Câmbio'], 'Profissional', 'Maria S. Consultora', 'BadgeCredential']);
   expect(p.identidade).toBe(aprovProf.replace(/^SYSTEKNA:[A-Z-]+:/, ''));
   await aba(carteira, 'vCreds');

@@ -109,7 +109,7 @@ test('o pedido de identidade abre o cartão de aprovação e a credencial traz s
 test('a Identidade recusa qualquer outro campo, inclusive kycValidado, e nome vazio', async () => {
   const antes = await contagem();
   const did = await carteira.evaluate(() => ses.did);
-  const erro = claims => emissor.evaluate(([d, c]) => issue(d, 'IdentityCredential', c, 365, 'Maria', `n-${Math.random()}`).then(() => null, e => e.message), [did, claims]);
+  const erro = claims => emissor.evaluate(([d, c]) => ApresentadorPrincipalGovernanca.EmitirCredencial(d, 'IdentityCredential', c, 365, 'Maria', `n-${Math.random()}`).then(() => null, e => e.message), [did, claims]);
   expect(await erro({ nome: 'Maria', kycValidado: true })).toBe('A Identidade leva só nome. Tire o campo “kycValidado”.');
   expect(await erro({ nome: '  ' })).toBe('A Identidade precisa do nome do titular.');
   expect(await contagem()).toEqual(antes);
