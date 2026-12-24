@@ -46,10 +46,12 @@ class ApresentadorCarteira {
       const elemento = $(seletor);
       if (elemento) elemento.innerHTML = '';
     });
-    ['#mSealed', '#mText', '#mIn', '#mTo', '#cfBusca'].forEach((seletor) => {
+    ['#mSealed', '#mText', '#mIn', '#mTo', '#cfBusca', '#envTitle', '#envMd', '#envEmail', '#envGrUrl', '#envGrKey', '#envOutJson', '#envInText'].forEach((seletor) => {
       const elemento = $(seletor);
       if (elemento) elemento.value = '';
     });
+    if ($('#envVerifyOut')) { $('#envVerifyOut').textContent = ''; $('#envVerifyOut').hidden = true; }
+    if ($('#envOutBox')) $('#envOutBox').hidden = true;
     this.Cofre.LimparBusca();
     const saidaCifragem = $('#mSealOut');
     if (saidaCifragem) saidaCifragem.hidden = true;

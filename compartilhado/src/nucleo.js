@@ -5,6 +5,12 @@
 const SYSTEKNA_GOV_DID_OFICIAL = '';
 const isGovernancaOficial = (did) => Boolean(SYSTEKNA_GOV_DID_OFICIAL) && did === SYSTEKNA_GOV_DID_OFICIAL;
 const exigirGovernancaOficial = (did) => !SYSTEKNA_GOV_DID_OFICIAL || did === SYSTEKNA_GOV_DID_OFICIAL;
+// Zero-Trace em memória: zera buffers sensíveis (Uint8Array / ArrayBuffer) após uso ou autoLock.
+const zeroizarBuffer = (buf) => {
+  if (!buf) return;
+  if (buf instanceof Uint8Array) buf.fill(0);
+  else if (buf instanceof ArrayBuffer) new Uint8Array(buf).fill(0);
+};
 /* ================= ícones ================= */
 const P={
  shield:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',

@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gGERwSVm68mDUpHgPefP8LTHdkXw05Dpl5C16zN/ZNY='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sIlKrxJMTcsVqEPW77LdDxMQJkeCZoP11B++ZOJVWcY='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="governanca.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.3.1</p>
+<p class="ver boot" aria-hidden="true">Versão 1.4.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.3.1</p>
+    <p class="ver">Versão 1.4.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.3.1</p>
+    <p class="ver">Versão 1.4.0</p>
   </div>
 </section>
 
@@ -581,6 +581,12 @@ body[data-screen="sApp"] .dock{display:grid}
 const SYSTEKNA_GOV_DID_OFICIAL = '';
 const isGovernancaOficial = (did) => Boolean(SYSTEKNA_GOV_DID_OFICIAL) && did === SYSTEKNA_GOV_DID_OFICIAL;
 const exigirGovernancaOficial = (did) => !SYSTEKNA_GOV_DID_OFICIAL || did === SYSTEKNA_GOV_DID_OFICIAL;
+// Zero-Trace em memória: zera buffers sensíveis (Uint8Array / ArrayBuffer) após uso ou autoLock.
+const zeroizarBuffer = (buf) => {
+  if (!buf) return;
+  if (buf instanceof Uint8Array) buf.fill(0);
+  else if (buf instanceof ArrayBuffer) new Uint8Array(buf).fill(0);
+};
 /* ================= ícones ================= */
 const P={
  shield:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -639,7 +645,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.3.1';
+const APP_VERSION='1.4.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -2191,6 +2197,98 @@ class GuardianNotaryAdapter {
       method: 'GET',
       headers: this._headers(false)
     });
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: SdJwtCodec (IETF SD-JWT) ================= */
+
+/**
+ * Implementação canônica de SD-JWT (Selective Disclosure JWT) usando apenas WebCrypto SHA-256.
+ * Permite ao titular revelar somente os campos exigidos sem expor os demais atributos da credencial.
+ */
+class SdJwtCodec {
+  static _b64uEnc(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  static _b64uDec(str) {
+    const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+    const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  static async _digestB64u(texto) {
+    const bytes = new TextEncoder().encode(texto);
+    const hash = await crypto.subtle.digest('SHA-256', bytes);
+    return SdJwtCodec._b64uEnc(new Uint8Array(hash));
+  }
+
+  static _gerarSalt() {
+    const raw = crypto.getRandomValues(new Uint8Array(16));
+    const salt = SdJwtCodec._b64uEnc(raw);
+    raw.fill(0);
+    return salt;
+  }
+
+  /**
+   * Transforma um objeto de atributos em {_sd, _sd_alg} + lista de disclosures individuais.
+   */
+  static async CriarSdClaims(atributos = {}) {
+    const disclosures = [];
+    const digests = [];
+    for (const [chave, valor] of Object.entries(atributos)) {
+      const salt = SdJwtCodec._gerarSalt();
+      const discJson = JSON.stringify([salt, chave, valor]);
+      const discB64 = SdJwtCodec._b64uEnc(new TextEncoder().encode(discJson));
+      const digest = await SdJwtCodec._digestB64u(discB64);
+      disclosures.push({ key: chave, encoded: discB64, digest });
+      digests.push(digest);
+    }
+    return {
+      _sd_alg: 'sha-256',
+      _sd: digests,
+      disclosures
+    };
+  }
+
+  /**
+   * Monta apresentação compacta SD-JWT (<jwt>~<disc1>~...~) revelando apenas `camposPermitidos`.
+   */
+  static MontarApresentacao(jwt, disclosures = [], camposPermitidos = []) {
+    const permitidos = new Set(camposPermitidos);
+    const selecionadas = disclosures
+      .filter((d) => permitidos.has(d.key))
+      .map((d) => d.encoded);
+    return [jwt, ...selecionadas, ''].join('~');
+  }
+
+  /**
+   * Reconstrói e valida os atributos revelados contra os hashes `_sd` presentes no payload do JWT.
+   */
+  static async VerificarDisclosures(sdJwtCompact, payloadJwt) {
+    const partes = String(sdJwtCompact || '').split('~');
+    const jwt = partes[0];
+    const discEncs = partes.slice(1).filter(Boolean);
+    const sdSet = new Set(Array.isArray(payloadJwt?._sd) ? payloadJwt._sd : []);
+    const revelados = {};
+
+    for (const enc of discEncs) {
+      const digest = await SdJwtCodec._digestB64u(enc);
+      if (!sdSet.has(digest)) {
+        throw new Error('Disclosure rejeitada: hash SHA-256 não pertence ao JWT assinado.');
+      }
+      const arr = JSON.parse(new TextDecoder().decode(SdJwtCodec._b64uDec(enc)));
+      if (!Array.isArray(arr) || arr.length !== 3) {
+        throw new Error('Formato de disclosure SD-JWT inválido.');
+      }
+      const [, chave, valor] = arr;
+      revelados[chave] = valor;
+    }
+
+    return { jwt, revelados };
   }
 }
 /* ================= stk-governanca :: Camada de Domínio :: Entidades e Políticas ================= */
