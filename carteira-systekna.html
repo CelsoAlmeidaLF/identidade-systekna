@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qWsUl6BrO2DHASiD6aRSduVO0mZ7UegWsrMF+BvhEuw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-auRJK+ZS9TdJn+zlE2IU9yR9YOi9YwKJXMbO/skWwGg='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="carteira.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.5.2</p>
+<p class="ver boot" aria-hidden="true">Versão 1.6.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.5.2</p>
+    <p class="ver">Versão 1.6.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.5.2</p>
+    <p class="ver">Versão 1.6.0</p>
   </div>
 </section>
 
@@ -517,6 +517,29 @@ body[data-screen="sApp"] .dock{display:grid}
         <label class="f"><span>Ou colar conteúdo .envc</span><textarea class="mono" id="envInText" rows="5" spellcheck="false" placeholder="{&quot;schema&quot;:&quot;stk.envelope.envc.v1&quot;...}"></textarea></label>
         <button class="btn" id="envVerifyBtn">Verificar assinatura e integridade</button>
         <pre class="mono" id="envVerifyOut" hidden style="margin-top:12px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+      </div>
+
+      <div class="sec-h">Privacidade Avançada (Pairwise DID, SD-JWT &amp; QR Câmera)</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>Serviço Systekna (DID Pairwise)</span><select id="pwSrv"><option value="zion-agenda">ZION Agenda (zion-agenda)</option><option value="financ-app">FINANC (financ-app)</option><option value="fitness-app">Fitness (fitness-app)</option><option value="escolinha-app">Escolinha (escolinha-app)</option></select></label>
+        <div class="pair"><button class="btn ghost" id="pwDerivarBtn">Derivar DID Pairwise</button><button class="btn ghost" id="pwRotBtn">Rotacionar Epoch</button></div>
+        <pre class="mono" id="pwOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+
+        <div class="sec-h" style="margin-top:16px">Divulgação Seletiva (SD-JWT)</div>
+        <label class="f" style="margin-top:0"><span>Nome</span><input id="sdNome" value="Titular Systekna" autocomplete="off"></label>
+        <label class="f"><span>Papel</span><input id="sdPapel" value="Gestora" autocomplete="off"></label>
+        <div id="sdChecks" style="display:flex;gap:12px;flex-wrap:wrap;margin:10px 0">
+          <label><input type="checkbox" value="papel" checked> Revelar Papel</label>
+          <label><input type="checkbox" value="maior18"> Revelar Maior de 18</label>
+          <label><input type="checkbox" value="nome"> Revelar Nome</label>
+        </div>
+        <button class="btn" id="sdGenBtn">Gerar Apresentação SD-JWT</button>
+        <textarea class="mono" id="sdOut" rows="3" hidden readonly style="margin-top:10px"></textarea>
+
+        <div class="sec-h" style="margin-top:16px">Leitor de QR Code (Câmera)</div>
+        <button class="btn ghost" id="qrScanBtn">Ler QR Code com a câmera</button>
+        <video id="qrVideo" hidden playsinline style="width:100%;border-radius:10px;margin-top:10px"></video>
+        <pre class="mono" id="qrOut" hidden style="margin-top:10px;font-size:12px;white-space:pre-wrap"></pre>
       </div>
     </section>
 
@@ -606,7 +629,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.5.2';
+const APP_VERSION='1.6.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -4519,6 +4542,93 @@ class EnvelopeEnvcViewModel {
     }
   }
 }
+/* ================= stk-carteira :: Camada de Apresentação :: PrivacidadeSsiViewModel ================= */
+
+/**
+ * Conecta a UI da stk-carteira ao SdJwtCodec (divulgação seletiva),
+ * PairwiseDidCodec (DID por serviço + epoch isolado) e QrScannerAdapter (câmera).
+ */
+class PrivacidadeSsiViewModel {
+  constructor() {
+    this._epochs = {};
+  }
+
+  VincularEventos() {
+    if ($('#pwDerivarBtn')) $('#pwDerivarBtn').onclick = () => this._derivarPairwise(false);
+    if ($('#pwRotBtn')) $('#pwRotBtn').onclick = () => this._derivarPairwise(true);
+    if ($('#sdGenBtn')) $('#sdGenBtn').onclick = () => this._gerarSdJwt();
+    if ($('#qrScanBtn')) $('#qrScanBtn').onclick = () => this._escanearQr();
+  }
+
+  async _derivarPairwise(rotacionar = false) {
+    const out = $('#pwOut');
+    if (!out) return;
+    try {
+      if (!ses || !ses.seed) throw new Error('Desbloqueie a carteira para derivar DIDs pairwise.');
+      const serviceId = $('#pwSrv')?.value || 'zion-agenda';
+      if (rotacionar) {
+        this._epochs = PairwiseDidCodec.RotacionarEpoch(this._epochs, serviceId);
+      }
+      const res = await PairwiseDidCodec.ResolverParaServico(ses.seed, serviceId, this._epochs);
+      out.hidden = false;
+      out.textContent = [
+        `Serviço: ${res.nomeServico} (${res.serviceId})`,
+        `Epoch: ${res.epoch}`,
+        `DID Pairwise: ${res.did}`,
+        `Catálogo Oficial: ${res.oficialCatalogo ? 'Sim' : 'Personalizado'}`
+      ].join('\n');
+      toast(rotacionar ? `Epoch rotacionado para ${res.epoch} (${res.serviceId})` : `DID pairwise derivado para ${res.nomeServico}`);
+    } catch (erro) {
+      toast(erro.message || 'Erro ao derivar DID pairwise', true);
+    }
+  }
+
+  async _gerarSdJwt() {
+    const out = $('#sdOut');
+    if (!out) return;
+    try {
+      if (!ses || !ses.ed || !ses.did) throw new Error('Desbloqueie a carteira primeiro.');
+      const atributos = {
+        nome: $('#sdNome')?.value || 'Titular Systekna',
+        papel: $('#sdPapel')?.value || 'Cliente',
+        maior18: 'true'
+      };
+      const selecionados = Array.from(document.querySelectorAll('#sdChecks input:checked')).map((el) => el.value);
+      if (selecionados.length === 0) throw new Error('Marque ao menos um campo para revelar.');
+
+      const sd = await SdJwtCodec.CriarSdClaims(atributos);
+      const jwt = await signJwt(
+        { alg: 'EdDSA', typ: 'sd+jwt', kid: ses.did },
+        { iss: ses.did, iat: Math.floor(Date.now() / 1000), _sd_alg: sd._sd_alg, _sd: sd._sd },
+        ses.ed.privateKey
+      );
+      const compact = SdJwtCodec.MontarApresentacao(jwt, sd.disclosures, selecionados);
+      out.hidden = false;
+      out.value = compact;
+      toast(`SD-JWT gerado revelando apenas: ${selecionados.join(', ')}`);
+    } catch (erro) {
+      toast(erro.message || 'Erro ao gerar SD-JWT', true);
+    }
+  }
+
+  async _escanearQr() {
+    const video = $('#qrVideo');
+    if (!video) return;
+    try {
+      video.hidden = false;
+      const valor = await QrScannerAdapter.EscanearUmaVez(video);
+      video.hidden = true;
+      if ($('#qrOut')) {
+        $('#qrOut').hidden = false;
+        $('#qrOut').textContent = `QR Lido: ${valor}`;
+      }
+      toast('QR Code lido com sucesso');
+    } catch (erro) {
+      video.hidden = true;
+      toast(erro.message || 'Não foi possível ler o QR Code', true);
+    }
+  }
+}
 /* ================= stk-carteira :: Program (Bootstrap) ================= */
 
 /**
@@ -4531,7 +4641,8 @@ class ProgramaCarteira {
     const viewModels = [
       new CredenciaisViewModel(ApresentadorPrincipalCarteira),
       new MensagensCifradasViewModel(),
-      new EnvelopeEnvcViewModel(ContainerPrincipalCarteira.EnvelopeEnvc)
+      new EnvelopeEnvcViewModel(ContainerPrincipalCarteira.EnvelopeEnvc),
+      new PrivacidadeSsiViewModel()
     ];
 
     viewModels.forEach((viewModel) => viewModel.VincularEventos());

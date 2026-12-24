@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-j8o0p5O8yfp6qxuYMYF7ADnOZhfDX9cNh7WxnOQX9ok='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-x4iCTyPTiaKvVLkL1HI3Ybej4Qz3MgnNC1Mk6Q2+fIo='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="servicos.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.5.2</p>
+<p class="ver boot" aria-hidden="true">Versão 1.6.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.5.2</p>
+    <p class="ver">Versão 1.6.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.5.2</p>
+    <p class="ver">Versão 1.6.0</p>
   </div>
 </section>
 
@@ -532,6 +532,15 @@ body[data-screen="sApp"] .dock{display:grid}
       <div class="list glass flat"><button class="tx" id="sGov"><span class="dot" data-ic="gov"></span><span class="t"><b id="sGovN">Governança não informada</b><small class="mono" id="sGovD">Toque para informar o DID</small></span><span class="rv">Alterar</span></button></div>
       <div class="sec-h">Crachás emitidos <small id="sIssN"></small></div>
       <div class="list glass flat" id="sIssued"></div>
+
+      <div class="sec-h">Carimbar Crachá no VPS Guardian (Notarização)</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>URL do Guardian</span><input id="sgUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
+        <label class="f"><span>API Key (X-STK-API-Key)</span><div class="inrow"><input id="sgKey" type="password" class="mono" placeholder="Chave de 32+ caracteres" autocomplete="off"><button class="mini sm" id="sgKeyToggle" type="button" aria-label="Alternar visibilidade da API Key"><svg id="sgEyeOpen" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg id="sgEyeOff" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div></label>
+        <label class="f"><span>JWT do Crachá / Documento</span><textarea id="sgToken" class="mono" rows="3" spellcheck="false" placeholder="eyJhbGciOiJFZERTQSIs…"></textarea></label>
+        <button class="btn" id="sgSealBtn">Carimbar no Guardian</button>
+        <pre class="mono" id="sgOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+      </div>
       <div id="commonSet"></div>
     </section>
   </div>
@@ -615,7 +624,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.5.2';
+const APP_VERSION='1.6.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -2097,6 +2106,78 @@ class FirestoreFilaAdapter extends IFilaTransporte {
   iniciar(callbackSincronizacao) { iniciarFilas(callbackSincronizacao); }
   parar() { pararFilas(); }
 }
+/* ================= compartilhado :: Camada de Infraestrutura :: GuardianNotaryAdapter ================= */
+
+/**
+ * Adaptador opcional para notarização remota Zero-Knowledge via Systekna VPS Guardian.
+ * Envia apenas hashes SHA-256, DID e nonce; nunca transmite chaves privadas nem dados abertos.
+ */
+class GuardianNotaryAdapter {
+  constructor({ baseUrl = '', apiKey = '' } = {}) {
+    this._baseUrl = (baseUrl || '').replace(/\/+$/, '');
+    this._apiKey = apiKey || '';
+  }
+
+  EstaAtivo() {
+    return Boolean(this._baseUrl);
+  }
+
+  _headers(comJson = false) {
+    const h = { Accept: 'application/json' };
+    if (comJson) h['Content-Type'] = 'application/json';
+    if (this._apiKey) h['X-STK-API-Key'] = this._apiKey;
+    return h;
+  }
+
+  async _requisitar(caminho, opcoes = {}) {
+    if (!this.EstaAtivo()) {
+      throw new Error('Guardian remoto não configurado (modo offline ativo).');
+    }
+    const resp = await fetch(`${this._baseUrl}${caminho}`, opcoes);
+    const dados = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(dados.error || `Falha no Guardian (HTTP ${resp.status}).`);
+    }
+    return dados;
+  }
+
+  async ObterMetadados() {
+    return this._requisitar('/api/v1/guardian/metadata', {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+
+  async SelarHash({ envelopeSha256, clientDid, vcSha256 = '', certificateSha256 = '', nonce }) {
+    const payload = {
+      schema: 'stk.vps-guardian.seal-request.v1',
+      envelopeSha256,
+      clientDid,
+      vcSha256,
+      certificateSha256,
+      nonce
+    };
+    return this._requisitar('/api/v1/guardian/seals', {
+      method: 'POST',
+      headers: this._headers(true),
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async ConsultarSelo(protocolId) {
+    return this._requisitar(`/api/v1/guardian/seals/${encodeURIComponent(protocolId)}`, {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+
+  async ConsultarUltimoLedger() {
+    return this._requisitar('/api/v1/guardian/ledger/latest', {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+}
 /* ================= compartilhado :: Camada de Infraestrutura :: SdJwtCodec (IETF SD-JWT) ================= */
 
 /**
@@ -3424,6 +3505,72 @@ class PortaoAcessoViewModel {
     await save();
   }
 }
+/* ================= stk-servicos :: Camada de Apresentação :: GuardianServicoViewModel ================= */
+
+/**
+ * Permite aos aplicativos/serviços Systekna carimbar hashes de crachás críticos
+ * diretamente no Systekna VPS Guardian (POST /api/v1/guardian/seals).
+ */
+class GuardianServicoViewModel {
+  VincularEventos() {
+    const btnToggle = $('#sgKeyToggle');
+    if (btnToggle) {
+      btnToggle.onclick = () => {
+        const input = $('#sgKey');
+        const icOpen = $('#sgEyeOpen');
+        const icOff = $('#sgEyeOff');
+        if (!input) return;
+        const revelar = input.type === 'password';
+        input.type = revelar ? 'text' : 'password';
+        if (icOpen) icOpen.hidden = revelar;
+        if (icOff) icOff.hidden = !revelar;
+      };
+    }
+
+    if ($('#sgSealBtn')) {
+      $('#sgSealBtn').onclick = () => this._carimbarCracha();
+    }
+  }
+
+  async _sha256Hex(texto) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async _carimbarCracha() {
+    const out = $('#sgOut');
+    if (!out) return;
+    try {
+      const url = ($('#sgUrl')?.value || '').trim();
+      const apiKey = ($('#sgKey')?.value || '').trim();
+      const token = ($('#sgToken')?.value || '').trim();
+      if (!url) throw new Error('Informe a URL da API Guardian.');
+      if (!token) throw new Error('Cole o JWT do crachá ou documento para carimbar o hash.');
+
+      out.hidden = false;
+      out.textContent = 'Carimbando hash no Systekna VPS Guardian…';
+
+      const adapter = new GuardianNotaryAdapter({ baseUrl: url, apiKey });
+      const hash = await this._sha256Hex(token);
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      const selo = await adapter.SelarHash({
+        envelopeSha256: hash,
+        clientDid: (typeof ses !== 'undefined' && ses?.did) ? ses.did : 'did:key:zServico',
+        nonce
+      });
+
+      out.textContent = JSON.stringify(selo, null, 2);
+      toast(`Crachá carimbado: ${selo.protocolId || 'Guardian OK'}`);
+    } catch (erro) {
+      out.textContent = `Erro: ${erro.message}`;
+      toast(erro.message || 'Falha ao carimbar no Guardian', true);
+    }
+  }
+}
 /* ================= stk-servicos :: Program (Bootstrap) ================= */
 
 /**
@@ -3434,7 +3581,8 @@ class ProgramaServico {
     const viewModels = [
       new PainelServicoViewModel(),
       new CrachasViewModel(),
-      new PortaoAcessoViewModel()
+      new PortaoAcessoViewModel(),
+      new GuardianServicoViewModel()
     ];
 
     viewModels.forEach((viewModel) => viewModel.VincularEventos());

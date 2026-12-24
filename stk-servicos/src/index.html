@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{hash-do-script}}'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{hash-do-script}}'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="servicos.webmanifest">
@@ -137,6 +137,15 @@
       <div class="list glass flat"><button class="tx" id="sGov"><span class="dot" data-ic="gov"></span><span class="t"><b id="sGovN">Governança não informada</b><small class="mono" id="sGovD">Toque para informar o DID</small></span><span class="rv">Alterar</span></button></div>
       <div class="sec-h">Crachás emitidos <small id="sIssN"></small></div>
       <div class="list glass flat" id="sIssued"></div>
+
+      <div class="sec-h">Carimbar Crachá no VPS Guardian (Notarização)</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>URL do Guardian</span><input id="sgUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
+        <label class="f"><span>API Key (X-STK-API-Key)</span><div class="inrow"><input id="sgKey" type="password" class="mono" placeholder="Chave de 32+ caracteres" autocomplete="off"><button class="mini sm" id="sgKeyToggle" type="button" aria-label="Alternar visibilidade da API Key"><svg id="sgEyeOpen" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg id="sgEyeOff" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div></label>
+        <label class="f"><span>JWT do Crachá / Documento</span><textarea id="sgToken" class="mono" rows="3" spellcheck="false" placeholder="eyJhbGciOiJFZERTQSIs…"></textarea></label>
+        <button class="btn" id="sgSealBtn">Carimbar no Guardian</button>
+        <pre class="mono" id="sgOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+      </div>
       <div id="commonSet"></div>
     </section>
   </div>
@@ -153,6 +162,7 @@
 <!-- @inclui ../../compartilhado/src/architecture/DomainEventBus.js -->
 <!-- @inclui ../../compartilhado/src/architecture/Ports.js -->
 <!-- @inclui ../../compartilhado/src/architecture/InfraAdapters.js -->
+<!-- @inclui ../../compartilhado/src/architecture/GuardianNotaryAdapter.js -->
 <!-- @inclui ../../compartilhado/src/architecture/SdJwtCodec.js -->
 <!-- @inclui ../../compartilhado/src/architecture/PairwiseDidCodec.js -->
 <!-- @inclui ../../compartilhado/src/architecture/QrScannerAdapter.js -->
@@ -163,6 +173,7 @@
 <!-- @inclui presentation/viewmodels/PainelServicoViewModel.js -->
 <!-- @inclui presentation/viewmodels/CrachasViewModel.js -->
 <!-- @inclui presentation/viewmodels/PortaoAcessoViewModel.js -->
+<!-- @inclui presentation/viewmodels/GuardianServicoViewModel.js -->
 <!-- @inclui program.js -->
 </script>
 </body>

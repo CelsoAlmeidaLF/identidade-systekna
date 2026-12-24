@@ -123,6 +123,29 @@
         <button class="btn" id="envVerifyBtn">Verificar assinatura e integridade</button>
         <pre class="mono" id="envVerifyOut" hidden style="margin-top:12px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
       </div>
+
+      <div class="sec-h">Privacidade Avançada (Pairwise DID, SD-JWT &amp; QR Câmera)</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>Serviço Systekna (DID Pairwise)</span><select id="pwSrv"><option value="zion-agenda">ZION Agenda (zion-agenda)</option><option value="financ-app">FINANC (financ-app)</option><option value="fitness-app">Fitness (fitness-app)</option><option value="escolinha-app">Escolinha (escolinha-app)</option></select></label>
+        <div class="pair"><button class="btn ghost" id="pwDerivarBtn">Derivar DID Pairwise</button><button class="btn ghost" id="pwRotBtn">Rotacionar Epoch</button></div>
+        <pre class="mono" id="pwOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+
+        <div class="sec-h" style="margin-top:16px">Divulgação Seletiva (SD-JWT)</div>
+        <label class="f" style="margin-top:0"><span>Nome</span><input id="sdNome" value="Titular Systekna" autocomplete="off"></label>
+        <label class="f"><span>Papel</span><input id="sdPapel" value="Gestora" autocomplete="off"></label>
+        <div id="sdChecks" style="display:flex;gap:12px;flex-wrap:wrap;margin:10px 0">
+          <label><input type="checkbox" value="papel" checked> Revelar Papel</label>
+          <label><input type="checkbox" value="maior18"> Revelar Maior de 18</label>
+          <label><input type="checkbox" value="nome"> Revelar Nome</label>
+        </div>
+        <button class="btn" id="sdGenBtn">Gerar Apresentação SD-JWT</button>
+        <textarea class="mono" id="sdOut" rows="3" hidden readonly style="margin-top:10px"></textarea>
+
+        <div class="sec-h" style="margin-top:16px">Leitor de QR Code (Câmera)</div>
+        <button class="btn ghost" id="qrScanBtn">Ler QR Code com a câmera</button>
+        <video id="qrVideo" hidden playsinline style="width:100%;border-radius:10px;margin-top:10px"></video>
+        <pre class="mono" id="qrOut" hidden style="margin-top:10px;font-size:12px;white-space:pre-wrap"></pre>
+      </div>
     </section>
 
     <section class="view" id="vSet">
@@ -162,6 +185,7 @@
 <!-- @inclui presentation/viewmodels/CredenciaisViewModel.js -->
 <!-- @inclui presentation/viewmodels/MensagensCifradasViewModel.js -->
 <!-- @inclui presentation/viewmodels/EnvelopeEnvcViewModel.js -->
+<!-- @inclui presentation/viewmodels/PrivacidadeSsiViewModel.js -->
 <!-- @inclui program.js -->
 </script>
 </body>
