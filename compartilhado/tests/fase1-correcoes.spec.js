@@ -62,7 +62,7 @@ async function conferirApresentacao(token) {
 
 /** Entrega à conferência da carteira (a mesma que a fila usa) e devolve a mensagem dela. */
 async function receberNaCarteira(token) {
-  const m = await carteira.evaluate(async t => { try { return await receberResposta(t, null); } catch (e) { return e.message; } finally { renderCreds(); } }, token);
+  const m = await carteira.evaluate(async t => { try { return await ContainerPrincipalCarteira.SincronizarFilas.ProcessarResposta(t, null); } catch (e) { return e.message; } finally { ApresentadorPrincipalCarteira.RenderizarCredenciais(); } }, token);
   carteira.__msg = m;
   return m;
 }
@@ -173,7 +173,7 @@ test.describe('1.4 · carteira recusa credencial fora da validade', () => {
 test('1.5 · status não verificável é recusado por padrão e aceito só com política explícita', async () => {
   const vc = await assinar(outroEmissor, 'vc+jwt', vcPayload(didOutro, didCarteira));
   // A carteira só aceita aprovação de quem ela pediu (1.2): registra o pedido a esse emissor antes.
-  await carteira.evaluate(async d => guardarPerfil(0, { pedido: { at: Date.now(), nome: 'Teste', nonce: null, gov: d } }), didOutro);
+  await carteira.evaluate(async d => ContainerPrincipalCarteira.ServicoIdentidades.GuardarPerfil(0, { pedido: { at: Date.now(), nome: 'Teste', nonce: null, gov: d } }), didOutro);
   expect(await receberNaCarteira(vc)).toBe('Credencial guardada');
 
   // O outro emissor entra na lista de confiança.
@@ -203,7 +203,7 @@ test('1.5 · status não verificável é recusado por padrão e aceito só com p
 
 test('1.6 · cartões antigos são apagados ao desbloquear e não voltam pelo backup', async () => {
   const ts = Date.now();
-  await carteira.evaluate(t => saveItem({ type: 'cartao', title: 'Cartão antigo', fields: { name: 'Maria', num: '4111111111111111', exp: '12/30', cvv: '123' }, created: t, updated: t }), ts);
+  await carteira.evaluate(t => ApresentadorPrincipalCarteira.SalvarItem({ type: 'cartao', title: 'Cartão antigo', fields: { name: 'Maria', num: '4111111111111111', exp: '12/30', cvv: '123' }, created: t, updated: t }), ts);
   expect(await carteira.evaluate(() => ses.items.filter(i => i.data.type === 'cartao').length)).toBe(1);
 
   // Backup feito enquanto o cartão ainda existia.

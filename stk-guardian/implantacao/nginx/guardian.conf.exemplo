@@ -1,0 +1,37 @@
+# Nginx na frente do Guardian. Troque guardian.example.com pelo seu domínio (os 6 lugares) e a porta se mudar.
+# O certificado é o do certbot (ver GUIA.md). Só o Nginx fala com o contêiner, em 127.0.0.1.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name guardian.example.com;
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://guardian.example.com$request_uri; }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name guardian.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/guardian.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/guardian.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+
+    # A API recusa acima de 8 KB; o Nginx corta antes.
+    client_max_body_size 8k;
+
+    access_log /var/log/nginx/guardian.access.log;
+    error_log  /var/log/nginx/guardian.error.log warn;
+
+    location / {
+        proxy_pass http://127.0.0.1:5080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # Valor único, escrito pelo Nginx: o cliente não consegue forjar o próprio IP.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+    }
+}

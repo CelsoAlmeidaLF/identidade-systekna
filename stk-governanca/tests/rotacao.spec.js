@@ -51,7 +51,7 @@ async function apresentar(jti) {
   await carteira.click('#sheetBody [data-act="show"]');
   await carteira.fill('#apT', desafio);
   await carteira.click('#apGo');
-  const id = await carteira.evaluate(j => creds().find(c => c.data.jti === j).rec.id, jti);
+  const id = await carteira.evaluate(j => ContainerPrincipalCarteira.ServicoIdentidades.ObterCredenciais().find(c => c.data.jti === j).rec.id, jti);
   await carteira.click(`#apC [data-pk="${id}"]`);
   await carteira.click('#apSign');
   const prova = await carteira.inputValue('#apJ');
@@ -107,7 +107,7 @@ test('a troca pede o PIN, 12 palavras novas conferidas e um PIN novo', async () 
   await expect(gov.locator('#rtWords li')).toHaveCount(12);
   await expect(gov.locator('#rtWords')).toHaveClass(/veil/);
 
-  const { words, check } = await gov.evaluate(() => ({ words: rot.words, check: rot.check }));
+  const { words, check } = await gov.evaluate(() => ({ words: ApresentadorPrincipalGovernanca.RotacaoEmAndamento.words, check: ApresentadorPrincipalGovernanca.RotacaoEmAndamento.check }));
   for (const p of check) await gov.fill(`#rtConf .f[data-p="${p}"] input`, 'zzz');
   await gov.click('#rtGo');
   await expect(gov.locator('#rtH')).toHaveText('Alguma palavra não confere. Confira a anotação.');

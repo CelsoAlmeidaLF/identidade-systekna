@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><ProjectReference Include="../Stk.Guardian.Domain/Stk.Guardian.Domain.csproj" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Bip39/english.txt" LogicalName="Stk.Guardian.Bip39.english.txt" /></ItemGroup>
+</Project>

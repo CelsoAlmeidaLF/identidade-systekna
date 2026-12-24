@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>Stk.Api.VpsGuardian</AssemblyName>
+    <RootNamespace>Stk.Api.VpsGuardian</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Stk.Guardian.Infrastructure/Stk.Guardian.Infrastructure.csproj" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Data, keys and state must never reach the build or publish output. -->
+    <Content Remove="App_Data/**" />
+    <None Remove="App_Data/**" />
+  </ItemGroup>
+  <PropertyGroup>
+    <PanelDir>$(MSBuildProjectDirectory)/../../../stk-vps-guardian-ui</PanelDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Panel files are public: explicit extension allow-list (never .py, .md or data). -->
+    <PanelFile Include="$(PanelDir)/**/*.html;$(PanelDir)/**/*.css;$(PanelDir)/**/*.js;$(PanelDir)/**/*.svg;$(PanelDir)/**/*.woff;$(PanelDir)/**/*.woff2;$(PanelDir)/**/*.ttf"
+               Exclude="$(PanelDir)/.*/**;$(PanelDir)/**/node_modules/**;$(PanelDir)/**/test/**;$(PanelDir)/**/tests/**;$(PanelDir)/**/*.test.js" />
+    <None Include="@(PanelFile)" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Font and library licenses must travel with the files. -->
+    <None Include="$(PanelDir)/vendor/*.txt" Link="wwwroot/vendor/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PanelDir)/fonts/*.txt" Link="wwwroot/fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

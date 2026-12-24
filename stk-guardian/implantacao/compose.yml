@@ -1,0 +1,97 @@
+# STK VPS Guardian em homologação. O MySQL 8.4 é o que já existe na VPS (rede externa); nenhum banco é criado.
+# Valores em implantacao/.env (modelo: exemplo.env). Sem domínio, rede ou banco, o compose para com a mensagem.
+name: stk-guardian
+
+x-guardian: &guardian
+  build:
+    context: ..
+    dockerfile: implantacao/Dockerfile
+  image: stk-vps-guardian:2.3.0
+  user: "1654:1654"
+  read_only: true
+  tmpfs:
+    - /tmp:size=16m,mode=1777
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 200
+  mem_limit: 512m
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-ambiente: &ambiente
+  Guardian__Domain: ${GUARDIAN_DOMAIN:?defina GUARDIAN_DOMAIN em implantacao/.env (ex. guardian.example.com); não há padrão}
+  AllowedHosts: "${GUARDIAN_DOMAIN:?defina GUARDIAN_DOMAIN};localhost;127.0.0.1"
+  Guardian__Storage: mysql
+  Guardian__MySql__Server: ${MYSQL_HOST:?defina MYSQL_HOST, o nome do MySQL na rede do Docker}
+  Guardian__MySql__Database: ${GUARDIAN_BANCO:-stk_guardian_hom}
+  Guardian__MySql__User: ${GUARDIAN_USUARIO:-guardian_app}
+  Guardian__MySql__MigrationUser: ${GUARDIAN_USUARIO_MIGRACAO:-guardian_mig}
+  Guardian__RootKeyId: ${GUARDIAN_PRIMEIRA_CHAVE:-}
+  Guardian__KeyPath: /run/secrets/guardian_chave
+  STK_GUARDIAN_KEY_PASSWORD_FILE: /run/secrets/guardian_senha_chave
+  STK_GUARDIAN_DATA_KEY_FILE: /run/secrets/guardian_chave_dados
+  STK_GUARDIAN_DB_PASSWORD_FILE: /run/secrets/guardian_senha_banco
+  # De quanto em quanto tempo o livro inteiro é relido e conferido (minutos).
+  Guardian__VerifyIntervalMinutes: ${GUARDIAN_VERIFICAR_MINUTOS:-10}
+
+services:
+  api:
+    <<: *guardian
+    environment:
+      <<: *ambiente
+      # Endereço do qual o X-Forwarded-For é aceito: o Nginx do servidor, que chega pelo gateway da rede.
+      Guardian__TrustedProxies__0: ${GUARDIAN_PROXY:-${GUARDIAN_GATEWAY:-172.30.57.1}}
+    secrets: [guardian_chave, guardian_senha_chave, guardian_chave_dados, guardian_senha_banco]
+    volumes:
+      - dados:/dados
+      - ponto:/ponto
+    ports:
+      - "127.0.0.1:${GUARDIAN_PORTA:-5080}:8080"
+    networks:
+      frente:
+      mysql:
+    restart: unless-stopped
+
+  # Só para o comando "migrar": é o único contêiner que recebe a senha do usuário de migração.
+  migrar:
+    <<: *guardian
+    profiles: [migracao]
+    command: ["migrar"]
+    environment:
+      <<: *ambiente
+      STK_GUARDIAN_DB_MIGRATION_PASSWORD_FILE: /run/secrets/guardian_senha_migracao
+    secrets: [guardian_senha_migracao]
+    networks: [mysql]
+    healthcheck:
+      disable: true
+
+networks:
+  frente:
+    ipam:
+      config:
+        - subnet: ${GUARDIAN_SUBREDE:-172.30.57.0/24}
+          gateway: ${GUARDIAN_GATEWAY:-172.30.57.1}
+  mysql:
+    external: true
+    name: ${MYSQL_NETWORK:?defina MYSQL_NETWORK, a rede Docker onde o MySQL já está}
+
+volumes:
+  dados:
+  ponto:
+
+# Arquivos fora do projeto, dono 1654 e modo 400 (ver GUIA.md).
+secrets:
+  guardian_chave:
+    file: ${GUARDIAN_SEGREDOS:?defina GUARDIAN_SEGREDOS, a pasta dos segredos no servidor}/chave-p256.pem
+  guardian_senha_chave:
+    file: ${GUARDIAN_SEGREDOS:?}/senha-chave
+  guardian_chave_dados:
+    file: ${GUARDIAN_SEGREDOS:?}/chave-dados
+  guardian_senha_banco:
+    file: ${GUARDIAN_SEGREDOS:?}/senha-banco
+  guardian_senha_migracao:
+    file: ${GUARDIAN_SEGREDOS:?}/senha-migracao

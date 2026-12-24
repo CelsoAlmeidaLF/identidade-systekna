@@ -1,0 +1,36 @@
+{
+  "name": "stk-carteira-desktop",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Shell Desktop Electron para a Carteira de Identidade Soberana Systekna",
+  "main": "main.js",
+  "scripts": {
+    "start": "env -u ELECTRON_RUN_AS_NODE electron --no-sandbox .",
+    "dist:linux": "electron-builder --linux AppImage deb"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "br.com.systekna.carteira-ssi",
+    "productName": "Carteira Systekna SSI",
+    "directories": {
+      "output": "dist-desktop"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "../carteira-systekna.html",
+      "../carteira.webmanifest",
+      "../sw.js",
+      "../icons/**/*",
+      "../fonts/**/*"
+    ],
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "icon": "../icons/carteira-512.png"
+    }
+  }
+}

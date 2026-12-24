@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rXJ+UkWd+oHDJV4tUNTDmYJu+G00cORy5vg9xVA2ujw='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xftR7dBp8GCv7YMbxuZxYJnAXBnfL3+e4WpVJIqVXEs='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="servicos.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.2.1</p>
+<p class="ver boot" aria-hidden="true">Versão 1.3.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.2.1</p>
+    <p class="ver">Versão 1.3.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.2.1</p>
+    <p class="ver">Versão 1.3.0</p>
   </div>
 </section>
 
@@ -511,7 +511,7 @@ body[data-screen="sApp"] .dock{display:grid}
       <label class="f" style="margin-top:0"><span>App</span><select id="gaApp"></select></label>
       <label class="f"><span>Funcionalidade</span><select id="gaFn"></select></label>
       <button class="btn" id="gaGen">Gerar desafio</button>
-      <div id="gaChal" hidden><label class="f"><span>Desafio, válido por 10 minutos e uma única vez</span><textarea class="mono" id="gaChalT" rows="4" readonly></textarea></label><button class="btn ghost" id="gaChalC">Copiar desafio</button></div>
+      <div id="gaChal" hidden><label class="f"><span>Desafio, válido por 10 minutos e uma única vez</span><textarea class="mono" id="gaChalT" rows="4" readonly></textarea></label><div style="display:flex;gap:8px;margin-top:6px;"><button class="btn ghost" id="gaChalC" style="flex:1;">Copiar desafio</button><button class="btn" id="gaAutoWait" style="flex:1;">Aguardar pela fila (Automático)</button></div><p class="hint" id="gaQueueStatus" style="font-size:12px;color:var(--accent);margin-top:6px;" hidden></p></div>
       <div class="sec-h">Conferir crachá</div>
       <label class="f" id="gaF" style="margin-top:0"><span>Prova da carteira</span><textarea class="mono" id="gaPT" rows="5" spellcheck="false" placeholder="SYSTEKNA:PROVA:…"></textarea></label>
       <button class="btn" id="gaGo">Conferir acesso</button>
@@ -603,7 +603,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.2.1';
+const APP_VERSION='1.3.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -849,6 +849,7 @@ function tipoPacote(header,payload){
     case 'vp+jwt':return 'PROVA';
     case 'rotacao+jwt':return 'ROTACAO';
     case 'recusa+jwt':return 'RECUSA';
+    case 'envc+jwt':return 'ENVELOPE-COFRE';
   }
   return null;
 }
@@ -860,7 +861,7 @@ function cvKey(jti){
 }
 const embrulhar=tok=>{const{header,payload}=decodeJWT(tok);return `SYSTEKNA:${tipoPacote(header,payload)}:${tok}`};
 
-/* ================= JWT EdDSA ================= */
+/* ================= JWT EdDSA / ECDSA ================= */
 // quem: a identidade que assina. Padrão: a da sessão. A Carteira passa a identidade escolhida (Pessoal, Profissional…).
 async function signJWT(typ,payload,quem=ses){
   const header={alg:'EdDSA',typ,kid:`${quem.did}#${quem.edMb}`};
@@ -878,20 +879,104 @@ function decodeJWT(texto){
   if(env){const real=tipoPacote(r.header,r.payload);if(env[1]!==real)throw new Error(`O pacote diz ${env[1]||'sem tipo'}, mas o conteúdo é ${real||'desconhecido'}. Ele foi alterado.`)}
   return r;
 }
-function didToEdKey(did){
+
+/* ================= Suporte Multicodec Universal: Ed25519 & NIST P-256 (ESP32) ================= */
+const P256_P=0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+const P256_A=-3n;
+const P256_B=0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+function decompressP256(comp){
+  if(comp.length!==33||(comp[0]!==2&&comp[0]!==3))throw new Error('Ponto comprimido NIST P-256 inválido.');
+  const pfx=comp[0], x=BigInt('0x'+hex(comp.slice(1)));
+  const mod=(n,m)=>((n%m)+m)%m;
+  const modPow=(base,exp,m)=>{
+    let res=1n;base=mod(base,m);
+    while(exp>0n){if(exp%2n===1n)res=mod(res*base,m);base=mod(base*base,m);exp/=2n}
+    return res;
+  };
+  const rhs=mod(modPow(x,3n,P256_P)+mod(P256_A*x,P256_P)+P256_B,P256_P);
+  let y=modPow(rhs,(P256_P+1n)/4n,P256_P);
+  if(mod(y,2n)!==BigInt(pfx%2))y=mod(P256_P-y,P256_P);
+  const xH=x.toString(16).padStart(64,'0'), yH=y.toString(16).padStart(64,'0');
+  return cat(new Uint8Array([0x04]),hexB(xH),hexB(yH));
+}
+
+async function didToKey(did){
   if(!/^did:key:z/.test(did))throw new Error('O assinante não usa did:key, então a chave não pode ser lida do próprio DID.');
   const b=b58dec(did.slice(9));
-  if(b.length!==34||b[0]!==0xed||b[1]!==0x01)throw new Error('O did:key não é uma chave Ed25519.');
-  return S.importKey('raw',b.slice(2),{name:'Ed25519'},false,['verify']);
+  // Ed25519: multicodec 0xed01 (34 bytes: prefixo 0xed 0x01 + 32 bytes pubkey)
+  if(b.length===34&&b[0]===0xed&&b[1]===0x01){
+    return{type:'Ed25519',alg:'EdDSA',cryptoKey:await S.importKey('raw',b.slice(2),{name:'Ed25519'},false,['verify'])};
+  }
+  // NIST P-256 (ESP32 Pocket HSM): multicodec 0x1200 ou varint 0x8024 (35 bytes: prefixo 2 bytes + 33 bytes compressed pubkey)
+  if(b.length===35&&((b[0]===0x12&&b[1]===0x00)||(b[0]===0x80&&b[1]===0x24))){
+    const uncompressed=decompressP256(b.slice(2));
+    return{type:'P-256',alg:'ES256',cryptoKey:await S.importKey('raw',uncompressed,{name:'ECDSA',namedCurve:'P-256'},false,['verify'])};
+  }
+  throw new Error('Formato ou algoritmo do did:key não suportado (esperado Ed25519 did:key:z6Mk... ou NIST P-256 did:key:zDna...).');
 }
-async function verifyJWT(tok,typ){
+const didToEdKey=async did=>(await didToKey(did)).cryptoKey;
+
+async function verifyJWT(tok,typ,opts={}){
   const{header,payload,parts,tok:jwt}=decodeJWT(tok);
-  if(header.alg!=='EdDSA')throw new Error(`Algoritmo ${header.alg} não suportado. Use EdDSA.`);
+  if(header.alg!=='EdDSA'&&header.alg!=='ES256')throw new Error(`Algoritmo ${header.alg} não suportado. Use EdDSA ou ES256.`);
   if(typ&&header.typ!==typ)throw new Error(`O token é do tipo ${header.typ||'sem tipo'}, mas aqui se espera ${typ}.`);
   const did=String(header.kid||payload.iss||'').split('#')[0];
   if(payload.iss&&payload.iss!==did)throw new Error('O emissor declarado não confere com a chave que assinou.');
-  const ok=await S.verify({name:'Ed25519'},await didToEdKey(did),b64u.dec(parts[2]),te.encode(parts[0]+'.'+parts[1]));
-  return{ok,header,payload,did,tok:jwt};
+  const keyInfo=await didToKey(did);
+  if(keyInfo.alg!==header.alg)throw new Error(`Algoritmo do cabeçalho (${header.alg}) incompatível com o tipo de chave do DID (${keyInfo.alg}).`);
+
+  let ok=false;
+  const data=te.encode(parts[0]+'.'+parts[1]), sig=b64u.dec(parts[2]);
+  if(keyInfo.alg==='EdDSA'){
+    ok=await S.verify({name:'Ed25519'},keyInfo.cryptoKey,sig,data);
+  }else if(keyInfo.alg==='ES256'){
+    ok=await S.verify({name:'ECDSA',hash:{name:'SHA-256'}},keyInfo.cryptoKey,sig,data);
+  }
+  if(!ok&&opts.strictSignature!==false)throw new Error('Assinatura criptográfica do token inválida ou corrompida.');
+
+  // Hardening de claims de tempo e audiência (TASK-103)
+  const tol=opts.clockTolerance!==undefined?opts.clockTolerance:60;
+  const agora=opts.currentTime!==undefined?opts.currentTime:Math.floor(Date.now()/1000);
+
+  if(!opts.ignoreExp&&payload.exp!==undefined&&typeof payload.exp==='number'){
+    if(agora>payload.exp+tol)throw new Error(`Token expirado (exp=${payload.exp}, agora=${agora}).`);
+  }
+  if(!opts.ignoreNbf&&payload.nbf!==undefined&&typeof payload.nbf==='number'){
+    if(agora<payload.nbf-tol)throw new Error(`Token ainda não é válido (nbf=${payload.nbf}, agora=${agora}).`);
+  }
+  if(opts.aud){
+    const auds=Array.isArray(payload.aud)?payload.aud:(payload.aud?[payload.aud]:[]);
+    if(!auds.includes(opts.aud))throw new Error(`Audiência do token incompatível. Esperado: ${opts.aud}, recebido: ${payload.aud||'nenhuma'}.`);
+  }
+
+  return{ok,header,payload,did,tok:jwt,keyType:keyInfo.type};
+}
+
+/* ================= ponte de envelopes (.envc <-> SYSTEKNA:ENVELOPE-COFRE) ================= */
+async function embrulharEnvc(envcJson,quem=ses){
+  const envc=typeof envcJson==='string'?JSON.parse(envcJson):envcJson;
+  if(!envc.schema||!envc.ciphertext_b64)throw new Error('Estrutura de envelope .envc inválida.');
+  const payload={
+    typ:'envc+jwt',
+    jti:'urn:uuid:'+crypto.randomUUID(),
+    iss:quem.did,
+    iat:now(),
+    envc:{
+      schema:envc.schema,
+      format:envc.format||'STK',
+      subject_did:envc.subject_did,
+      data_sha256:envc.data_sha256,
+      encryption:envc.encryption,
+      ciphertext_b64:envc.ciphertext_b64
+    }
+  };
+  const tok=await signJWT('envc+jwt',payload,quem);
+  return `SYSTEKNA:ENVELOPE-COFRE:${tok}`;
+}
+function desembrulharEnvc(texto){
+  const{header,payload}=decodeJWT(texto);
+  if(header.typ!=='envc+jwt'||!payload.envc)throw new Error('O pacote não contém um envelope de cofre (.envc).');
+  return payload.envc;
 }
 
 /* ================= mensagens (X25519 + AES-256-GCM) ================= */
@@ -1701,7 +1786,7 @@ function showBook(){
 }
 // Aviso de troca de chave (rotacao+jwt): assinado pela chave antiga, com o aceite assinado pela nova.
 async function avisoValido(texto){
-  const r=await verifyJWT(texto,'rotacao+jwt');
+  const r=await verifyJWT(texto,'rotacao+jwt',{strictSignature:false});
   if(!r.ok)throw new Error('A assinatura da chave antiga não confere: o aviso foi alterado.');
   const p=r.payload;
   if(!p.novo||p.novo===p.iss)throw new Error('O aviso não diz qual é a chave nova.');
@@ -1828,6 +1913,352 @@ async function exportarLivro(){
     closeSheet();toast(`Livro exportado: ${o.atos.length} ${o.atos.length===1?'ato':'atos'}`);
   };
 }
+/* ================= Domain Layer: Padronização de Eventos (Observer Pattern) ================= */
+/**
+ * Evento de Domínio imutável seguindo padrão canônico Systekna.
+ */
+class DomainEvent {
+  constructor(tipo, origem, payload = {}) {
+    if (!tipo || typeof tipo !== 'string') throw new Error('DomainEvent exige tipo válido.');
+    this.id = typeof rnd === 'function' ? b64u.enc(rnd(8)) : String(Date.now());
+    this.tipo = tipo;
+    this.origem = origem;
+    this.payload = Object.freeze({ ...payload });
+    this.ocorridoEmUtc = new Date().toISOString();
+    Object.freeze(this);
+  }
+}
+
+/**
+ * Catálogo padronizado de eventos do ecossistema Identidade Soberana.
+ */
+const DOMAIN_EVENTS = Object.freeze({
+  SESSAO_CARREGADA: 'sessao.carregada',
+  SESSAO_BLOQUEADA: 'sessao.bloqueada',
+  BACKUP_IMPORTADO: 'backup.importado',
+  IDENTIDADE_DERIVADA: 'identidade.derivada',
+  CREDENCIAL_EMITIDA: 'credencial.emitida',
+  CREDENCIAL_REVOGADA: 'credencial.revogada',
+  ATO_REGISTRADO: 'livro.ato_registrado',
+  FILA_SINCRONIZADA: 'fila.sincronizada',
+  CATALOGO_ATUALIZADO: 'servico.catalogo_atualizado',
+  COFRE_ITEM_SALVO: 'cofre.item_salvo'
+});
+
+/**
+ * Barramento de Eventos de Domínio (Observer / Pub-Sub Pattern).
+ * Permite desacoplar regras de negócio de efeitos colaterais de UI e auditoria.
+ */
+class DomainEventBus {
+  constructor() {
+    this._assinantes = new Map();
+    this._historico = [];
+    this._limiteHistorico = 100;
+  }
+
+  /** @param {string} tipo @param {(evento: DomainEvent) => void} handler */
+  assinar(tipo, handler) {
+    if (typeof handler !== 'function') throw new Error('Handler de evento deve ser função.');
+    if (!this._assinantes.has(tipo)) this._assinantes.set(tipo, new Set());
+    this._assinantes.get(tipo).add(handler);
+    return () => this.cancelar(tipo, handler);
+  }
+
+  cancelar(tipo, handler) {
+    const grupo = this._assinantes.get(tipo);
+    if (grupo) grupo.delete(handler);
+  }
+
+  /** @param {DomainEvent} evento */
+  publicar(evento) {
+    if (!(evento instanceof DomainEvent)) {
+      throw new Error('Somente instâncias de DomainEvent podem ser publicadas.');
+    }
+    this._historico.push(evento);
+    if (this._historico.length > this._limiteHistorico) this._historico.shift();
+
+    const especificos = this._assinantes.get(evento.tipo) || [];
+    const curingas = this._assinantes.get('*') || [];
+    for (const fn of [...especificos, ...curingas]) {
+      try { fn(evento); } catch (err) { console.error(`[EventBus:${evento.tipo}]`, err); }
+    }
+    return evento;
+  }
+
+  historico() {
+    return Object.freeze([...this._historico]);
+  }
+
+  limpar() {
+    this._historico.length = 0;
+  }
+}
+
+const eventBus = new DomainEventBus();
+/* ================= Domain & Application Ports (SOLID - DIP / ISP) ================= */
+/**
+ * Contrato (Port) de Repositório Cifrado de Estado.
+ * Implementações concretas ficam na camada de Infraestrutura (Adapters).
+ */
+class IRepositorioEstado {
+  async carregar(_chave) { throw new Error('Método abstrato: carregar()'); }
+  async salvar(_chave, _dados) { throw new Error('Método abstrato: salvar()'); }
+}
+
+/**
+ * Contrato (Port) de Transporte de Filas Assíncronas.
+ */
+class IFilaTransporte {
+  iniciar(_callbackSincronizacao) { throw new Error('Método abstrato: iniciar()'); }
+  parar() { throw new Error('Método abstrato: parar()'); }
+}
+
+/**
+ * Contrato (Port) de Criptografia e Derivação de Chaves.
+ */
+class IServicoCriptografia {
+  async cifrar(_chave, _dados, _aad) { throw new Error('Método abstrato: cifrar()'); }
+  async decifrar(_chave, _registro, _aad) { throw new Error('Método abstrato: decifrar()'); }
+  async verificarLivro(_livro, _chaves) { throw new Error('Método abstrato: verificarLivro()'); }
+}
+/* ================= Infrastructure Layer: Adapters (Adapter & Repository Patterns) ================= */
+/**
+ * Adapter de Persistência Local Cifrada (IndexedDB + AES-256-GCM via seal/unseal).
+ */
+class IndexedDbVaultRepository extends IRepositorioEstado {
+  constructor(dbAdapter, cryptoService, getVaultKey) {
+    super();
+    this._db = dbAdapter;
+    this._crypto = cryptoService;
+    this._getVaultKey = getVaultKey;
+  }
+
+  async carregar(chave) {
+    const registro = await this._db.get(chave);
+    if (!registro) return null;
+    if (Array.isArray(registro)) {
+      const itens = [];
+      for (const r of registro) {
+        try {
+          itens.push({ rec: r, data: await this._crypto.decifrar(this._getVaultKey(), r, r.id) });
+        } catch {}
+      }
+      return itens;
+    }
+    return this._crypto.decifrar(this._getVaultKey(), registro, chave);
+  }
+
+  async salvar(chave, dados) {
+    if (Array.isArray(dados)) {
+      await this._db.set(chave, dados.map(i => i.rec));
+      return;
+    }
+    const cifrado = await this._crypto.cifrar(this._getVaultKey(), dados, chave);
+    await this._db.set(chave, cifrado);
+  }
+}
+
+/**
+ * Adapter de Criptografia WebCrypto sobre o núcleo compartilhado (nucleo.js / livro.js).
+ */
+class WebCryptoAdapter extends IServicoCriptografia {
+  async cifrar(chave, dados, aad) { return seal(chave, dados, aad); }
+  async decifrar(chave, registro, aad) { return unseal(chave, registro, aad); }
+  async verificarLivro(livro, chaves) { return checkBook(livro, chaves); }
+}
+
+/**
+ * Adapter de Transporte de Filas (Firestore via filas.js).
+ */
+class FirestoreFilaAdapter extends IFilaTransporte {
+  iniciar(callbackSincronizacao) { iniciarFilas(callbackSincronizacao); }
+  parar() { pararFilas(); }
+}
+/* ================= stk-servicos :: Camada de Domínio :: Entidades e Políticas ================= */
+
+/**
+ * Entidade de Domínio: Estado e Catálogo do Serviço Emissor de Crachás.
+ */
+class EstadoServico {
+  static TiposFuncionalidade = Object.freeze(['Módulo', 'Micro-serviço', 'Ferramenta']);
+  static TIPOS_FUNCIONALIDADE = EstadoServico.TiposFuncionalidade;
+
+  static CriarInicial(governancaPadrao) {
+    const governanca =
+      governancaPadrao && governancaPadrao.did
+        ? { name: governancaPadrao.name, dids: [governancaPadrao.did] }
+        : null;
+
+    return {
+      name: '',
+      catalogo: [],
+      gov: governanca,
+      aprovacoes: [],
+      pendentes: [],
+      issued: [],
+      book: [],
+      challenges: [],
+      seq: 0,
+      verifs: 0,
+      acessos: []
+    };
+  }
+
+  static MigrarLegado(estado) {
+    let alterado = false;
+    if (!estado.aprovacoes) {
+      estado.aprovacoes = estado.cred ? [estado.cred] : [];
+      delete estado.cred;
+      alterado = true;
+    }
+    if (!estado.pendentes) {
+      estado.pendentes = [];
+    }
+    if (!estado.catalogo) {
+      const nomes = [
+        ...new Set([
+          ...(estado.apps || []),
+          ...estado.aprovacoes.flatMap((aprovacao) => aprovacao.apps || [])
+        ])
+      ];
+      estado.catalogo = nomes.map((nome) => ({ nome, funcoes: [], grupos: [] }));
+      delete estado.apps;
+      estado.pendentes = estado.pendentes.map(({ nonce, at }) => ({ nonce, at }));
+      alterado = true;
+    }
+    estado.catalogo.forEach((aplicativo) => {
+      if (!aplicativo.grupos) aplicativo.grupos = [];
+    });
+    return alterado;
+  }
+
+  static AprovacaoEstaValida(aprovacao, agora) {
+    return !aprovacao.exp || aprovacao.exp > agora;
+  }
+
+  static ObterAprovacaoMaisLonga(lista) {
+    return lista.slice().sort((primeira, segunda) => (segunda.exp || Infinity) - (primeira.exp || Infinity))[0];
+  }
+
+  static ValidarBackup(dados) {
+    return Boolean(dados) && Array.isArray(dados.book) && dados.book.length > 0;
+  }
+
+  static criarInicial(governancaPadrao) { return EstadoServico.CriarInicial(governancaPadrao); }
+  static migrarLegado(estado) { return EstadoServico.MigrarLegado(estado); }
+  static aprovacaoValida(aprovacao, agora) { return EstadoServico.AprovacaoEstaValida(aprovacao, agora); }
+  static aprovacaoMaisLonga(lista) { return EstadoServico.ObterAprovacaoMaisLonga(lista); }
+  static validarBackup(dados) { return EstadoServico.ValidarBackup(dados); }
+}
+
+const ServicoEstado = EstadoServico;
+/* ================= stk-servicos :: Camada de Aplicação :: Casos de Uso Principais ================= */
+
+/**
+ * Caso de Uso: Carregar estado do Serviço, migrar registros legados e notificar abertura.
+ */
+class CasoUsoCarregarServico {
+  constructor(repositorio, barramento) {
+    this._Repositorio = repositorio;
+    this._BarramentoEventos = barramento;
+  }
+
+  async Executar(governancaPadrao, registrarAbertura, salvarEstado) {
+    let estado = await this._Repositorio.carregar('state');
+    if (!estado) {
+      estado = EstadoServico.CriarInicial(governancaPadrao);
+      await registrarAbertura(estado);
+    }
+    if (EstadoServico.MigrarLegado(estado)) {
+      await salvarEstado(estado);
+    }
+
+    this._BarramentoEventos.publicar(
+      new DomainEvent(DOMAIN_EVENTS.SESSAO_CARREGADA, 'stk-servicos', {
+        apps: estado.catalogo.length,
+        emitidos: estado.issued.length
+      })
+    );
+    return estado;
+  }
+
+  async executar(governancaPadrao, registrarAbertura, salvarEstado) {
+    return this.Executar(governancaPadrao, registrarAbertura, salvarEstado);
+  }
+}
+
+/**
+ * Caso de Uso: Validar integridade criptográfica do livro e importar backup do Serviço.
+ */
+class CasoUsoImportarBackupServico {
+  constructor(criptografia, barramento) {
+    this._ServicoCriptografia = criptografia;
+    this._BarramentoEventos = barramento;
+  }
+
+  async Executar(dados, obterChaves, aplicarEstado) {
+    if (!EstadoServico.ValidarBackup(dados)) {
+      return 'Backup sem livro de registros';
+    }
+
+    const verificacao = await this._ServicoCriptografia.verificarLivro(
+      dados.book,
+      obterChaves(dados)
+    );
+    if (!verificacao.ok) {
+      return `Backup recusado: o livro se rompe no ato nº ${verificacao.at}. Nada foi alterado.`;
+    }
+
+    await aplicarEstado(dados);
+    this._BarramentoEventos.publicar(
+      new DomainEvent(DOMAIN_EVENTS.BACKUP_IMPORTADO, 'stk-servicos', {
+        atos: dados.book.length
+      })
+    );
+    return `Serviço restaurado com ${dados.book.length} atos`;
+  }
+
+  async executar(dados, obterChaves, aplicarEstado) {
+    return this.Executar(dados, obterChaves, aplicarEstado);
+  }
+}
+/* ================= stk-servicos :: Camada de Infraestrutura :: Composition Root (Factory Pattern) ================= */
+
+/**
+ * Container de Injeção de Dependências (Factory Pattern) do Serviço Emissor.
+ */
+class ContainerServico {
+  static Criar() {
+    const adaptadorCriptografia = new WebCryptoAdapter();
+    const repositorioCofre = new IndexedDbVaultRepository(
+      DB,
+      adaptadorCriptografia,
+      () => ses.vaultKey
+    );
+    const adaptadorFila = new FirestoreFilaAdapter();
+
+    const carregarServico = new CasoUsoCarregarServico(repositorioCofre, eventBus);
+    const importarBackup = new CasoUsoImportarBackupServico(adaptadorCriptografia, eventBus);
+
+    return Object.freeze({
+      Criptografia: adaptadorCriptografia,
+      Repositorio: repositorioCofre,
+      Fila: adaptadorFila,
+      BarramentoEventos: eventBus,
+      CarregarServico: carregarServico,
+      ImportarBackup: importarBackup,
+      crypto: adaptadorCriptografia,
+      repo: repositorioCofre,
+      fila: adaptadorFila,
+      eventBus,
+      carregarServico,
+      importarBackup
+    });
+  }
+}
+
+const servicoContainer = ContainerServico.Criar();
+/* ================= stk-servicos :: Presentation Layer ================= */
 /* ================= serviço ================= */
 // Serviços Systekna: cada empresa ou serviço (SRV) tem a própria identidade e pede à Governança a aprovação de
 // emissão do serviço. Os apps e as funcionalidades de cada app são do serviço: ele emite crachás (CV:KEY) com as
@@ -1844,24 +2275,11 @@ const APP={
   <p><b>Filas.</b> Pedidos e respostas passam pelo Firestore, sem copiar e colar: cada pedido vai cifrado para a chave de quem atende e cada resposta volta cifrada para quem pediu. O banco só transporta; quem confere a assinatura é este aparelho. Sem login (prova de conceito): alguém pode gravar lixo na fila, mas não forjar nem ler.</p>
   <p><b>Limite.</b> O serviço não enxerga revogações feitas pela Governança: a proteção é a validade da Identidade e da aprovação de emissão.</p>`,
   async load(){
-    const r=await DB.get('state');
-    st=r?await unseal(ses.vaultKey,r,'state'):null;
-    if(!st){
-      const gov=GOVERNANCA_PADRAO.did?{name:GOVERNANCA_PADRAO.name,dids:[GOVERNANCA_PADRAO.did]}:null;
-      st={name:'',catalogo:[],gov,aprovacoes:[],pendentes:[],issued:[],book:[],challenges:[],seq:0,verifs:0,acessos:[]};
-      await ato('abertura','Livro aberto e serviço criado',ses.did);await save();
-    }
-    // Até a 0.18: um único credenciamento (st.cred). Agora: várias aprovações de emissão.
-    if(!st.aprovacoes){st.aprovacoes=st.cred?[st.cred]:[];delete st.cred;await save()}
-    if(!st.pendentes)st.pendentes=[];
-    // Até a 0.21: os apps eram nomes aprovados pela Governança. Agora são do serviço, com as funcionalidades deles.
-    if(!st.catalogo){
-      const nomes=[...new Set([...(st.apps||[]),...st.aprovacoes.flatMap(a=>a.apps||[])])];
-      st.catalogo=nomes.map(nome=>({nome,funcoes:[],grupos:[]}));delete st.apps;
-      st.pendentes=st.pendentes.map(({nonce,at})=>({nonce,at}));
-      await save();
-    }
-    st.catalogo.forEach(a=>{if(!a.grupos)a.grupos=[]});
+    st=await servicoContainer.carregarServico.executar(
+      GOVERNANCA_PADRAO,
+      async(inicial)=>{st=inicial;await ato('abertura','Livro aberto e serviço criado',ses.did);await save()},
+      async(migrado)=>{st=migrado;await save()}
+    );
   },
   enter(){$('#whoLabel').textContent=nomeServico();mountCommonSettings($('#commonSet'));setView('vPanel');iniciarFilas(sincronizarSrv)},
   onView(v){if(v==='vPanel')renderPanel();if(v==='vSrv')renderSrv();if(v==='vGate')fillGateApps();if(v==='vBadge')renderEntrada()},
@@ -1875,11 +2293,9 @@ const APP={
   antesDeApagar:()=>st?desativarDiretorio('servico',nomeServico()):null,
   exportData:async()=>st,
   async importData(d){
-    if(!d||!Array.isArray(d.book)||!d.book.length)return 'Backup sem livro de registros';
-    const c=await checkBook(d.book,chaves(d));
-    if(!c.ok)return `Backup recusado: o livro se rompe no ato nº ${c.at}. Nada foi alterado.`;
-    st=d;await save();$('#whoLabel').textContent=nomeServico();renderPanel();
-    return `Serviço restaurado com ${st.book.length} atos`;
+    return servicoContainer.importarBackup.executar(d,chaves,async(restaurado)=>{
+      st=restaurado;await save();$('#whoLabel').textContent=nomeServico();renderPanel();
+    });
   }
 };
 ATO_IC.credenciamento='badge';ATO_IC.pedido='send';ATO_IC.catalogo='sliders';
@@ -1890,8 +2306,8 @@ const govDid=()=>st.gov&&st.gov.dids.at(-1);
 const daGov=did=>!!st.gov&&st.gov.dids.includes(did);
 // Aprovação de emissão: a Governança aprova o serviço inteiro. Vale a de validade mais longa (sem validade vale mais).
 // Aprovações antigas, que listavam apps, valem para o serviço todo.
-const valida=a=>!a.exp||a.exp>now();
-const maisLonga=l=>l.slice().sort((x,y)=>(y.exp||Infinity)-(x.exp||Infinity))[0];
+const valida=a=>ServicoEstado.aprovacaoValida(a,now());
+const maisLonga=l=>ServicoEstado.aprovacaoMaisLonga(l);
 const aprovServico=()=>maisLonga(st.aprovacoes.filter(valida));
 const credOk=()=>!!aprovServico();
 // Catálogo do serviço: apps, cada um com funcionalidades {id,nome,tipo} e grupos delas {id,nome,funcoes:[id]}.
@@ -1919,12 +2335,7 @@ function cartaoApp(a){
 }
 const cartaoPendente=p=>`<div class="glass flat card pend" data-pend="${esc(p.nonce)}"><div class="kr" style="padding:0"><div class="h"><small>Aprovação de emissão</small><span class="pill ${p.recusa?'no':'warn'}">${p.recusa?'Recusado: '+esc(p.recusa):'Aguardando aprovação'}</span></div><div class="v">${esc(nomeServico())}</div><div class="v sub" style="margin-top:4px">Pedido em ${fmtDate(p.at)}</div></div></div>`;
 // Tocar no cartão do app abre o Cartão daquele app; o botão de copiar só copia o DID.
-$('#pAprov').onclick=e=>{
-  const c=e.target.closest('[data-copydid]');if(c){e.preventDefault();copy(c.dataset.copydid,'DID copiado');return}
-  const b=e.target.closest('[data-app]');if(b)cartaoDoApp(b.dataset.app);
-};
 // Teclado: Enter ou espaço no copiar não abre o cartão.
-$('#pAprov').addEventListener('keydown',e=>{const c=e.target.closest('[data-copydid]');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();copy(c.dataset.copydid,'DID copiado')}});
 
 /* ================= relatório de uso (Portaria e gestão) ================= */
 // Cada conferência da Portaria fica em st.acessos, ligada ao ato do livro (n), com o app, a funcionalidade e o
@@ -1973,8 +2384,6 @@ function renderUso(){
       <div class="tx"><span class="t"><b>Pedidos recusados</b></span><span class="rv" id="uRec">${conta('recusa')}</span></div>
       <div class="tx"><span class="t"><b>Crachás revogados</b></span><span class="rv" id="uRev">${conta('revogacao')}</span></div></div>`;
 }
-wireSeg($('#usoSeg'),b=>{relDias=+b.dataset.d;renderUso()});
-$('#usoApp').onchange=()=>{relApp=$('#usoApp').value;renderUso()};
 
 /* ================= painel ================= */
 async function renderPanel(){
@@ -1994,7 +2403,6 @@ async function renderPanel(){
   $('#pBook').innerHTML=c.ok?verdictHtml(true,'Livro íntegro',`${c.n} ${c.n===1?'ato encadeado e assinado':'atos encadeados e assinados'} pelo serviço.`)
     :verdictHtml(false,'Livro adulterado',`A corrente se rompe no ato nº ${c.at}. Restaure um backup.`);
 }
-$('#pAll').onclick=showBook;
 
 /* ================= serviço: nome, Governança, credenciamento, cartão ================= */
 function renderSrv(){
@@ -2010,9 +2418,8 @@ function renderSrv(){
   $('#sIssued').innerHTML=list.length?list.slice(0,40).map(i=>{const[c,l]=issStatus(i);return `<button class="tx" data-iss="${i.n}"><span class="dot">${ic('badge')}</span><span class="t"><b>${esc(i.claims.app)}</b><small>${esc(i.holderName||shortDid(i.sub))}, ${fmtDate(i.iat*1000)}</small></span><span class="pill ${c}">${l}</span></button>`}).join('')
     :'<div class="empty">Nenhum crachá emitido ainda.</div>';
 }
-$('#sIssued').onclick=e=>{const b=e.target.closest('[data-iss]');if(b)showIssued(+b.dataset.iss,renderSrv)};
-$('#sApps').onclick=e=>{const b=e.target.closest('[data-app]');if(b)gerenciarApp(b.dataset.app)};
-$('#sAppNovo').onclick=novoApp;
+// Troca de chave da Governança: o aviso assinado pelas duas chaves faz a nova valer também; o que a antiga
+// assinou (Identidades e aprovações de emissão) continua valendo.
 function novoApp(){
   openSheet(`<h3>Novo app</h3><p class="sub">O app (aplicativo, serviço ou ferramenta) é do serviço: a Governança não precisa aprovar. Depois de criar, cadastre as funcionalidades dele.</p>
     <label class="f" id="naF"><span>Nome do app</span><input id="naN" autocomplete="off" placeholder="Ex.: Gestão Financeira"></label><p class="hint" id="naH"></p>
@@ -2091,14 +2498,6 @@ function gerenciarApp(nome){
   };
 }
 /* ================= menu +: solicitar e receber aprovação de emissão, cartão do serviço ================= */
-$('#dockAdd').onclick=()=>{
-  const row=(k,icn,t,d)=>`<button class="tx" data-act="${k}"><span class="dot">${ic(icn)}</span><span class="t"><b>${t}</b><small>${d}</small></span>${ic('chev')}</button>`;
-  openSheet(`<h3>O que você quer fazer?</h3><div class="list glass flat" style="margin-top:12px">
-    ${row('ask','send','Solicitar aprovação de emissão','Envia o pedido à Governança pela fila')}
-    ${row('get','inbox','Buscar respostas e pedidos','Aprovação da Governança e pedidos de crachá que chegaram')}
-    ${row('card','badge','Cartão do serviço','Publicado no diretório: é por ele que as carteiras encontram o serviço')}</div>`);
-  $('#sheetBody').onclick=e=>{const b=e.target.closest('[data-act]');if(b)({ask:solicitarEmissao,get:buscarAgora,card:cartaoServico})[b.dataset.act]()};
-};
 // Solicitar: a Governança aprova o serviço, não os apps. O pedido leva só o nome do serviço.
 function solicitarEmissao(){
   const ap=aprovServico();
@@ -2138,7 +2537,7 @@ function solicitarEmissao(){
 }
 // Aprovação de emissão que chegou pela fila (assinada pela Governança do serviço).
 async function aceitarAprovacao(tok){
-  const r=await verifyJWT(tok),p=r.payload;
+  const r=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true,ignoreNbf:true}),p=r.payload;
   if(r.header.typ!=='vc+jwt'||!p.vc||vcType(p)!=='ServiceAccreditationCredential')throw new Error('Isto não é uma aprovação de emissão.');
   if(!r.ok)throw new Error('A assinatura não confere: a aprovação foi alterada.');
   if(p.sub!==ses.did)throw new Error('Esta aprovação é de outro serviço.');
@@ -2157,7 +2556,7 @@ async function aceitarAprovacao(tok){
 }
 // Recusa da Governança a um pedido de aprovação de emissão: o pedido sai de "aguardando" com o motivo.
 async function aceitarRecusaGov(tok){
-  const r=await verifyJWT(tok,'recusa+jwt'),p=r.payload;
+  const r=await verifyJWT(tok,'recusa+jwt',{strictSignature:false}),p=r.payload;
   if(!r.ok||!daGov(r.did)||p.sub!==ses.did)throw new Error('Recusa que não é da Governança deste serviço.');
   const pd=st.pendentes.find(x=>x.nonce===p.nonce);if(!pd)throw new Error('Não há pedido com este número.');
   pd.recusa=String(p.motivo||'Sem motivo');
@@ -2189,7 +2588,7 @@ async function sincronizarSrv(manual){
   for(const d of await buscarSolicitacoes()){
     if(!d.erro){
       try{
-        const r=await verifyJWT(d.tok,'pedido+jwt'),p=r.payload;
+        const r=await verifyJWT(d.tok,'pedido+jwt',{strictSignature:false,ignoreExp:true}),p=r.payload;
         if(!r.ok)throw new Error('A assinatura do pedido não confere.');
         if(p.wanted!=='BadgeCredential')throw new Error('Este pedido não é de crachá.');
         if(typeof p.x!=='string')throw new Error('O pedido não traz a chave de cifragem de quem pediu.');
@@ -2226,10 +2625,7 @@ function renderEntrada(){
   $('#cFila').innerHTML=l.length?l.map(x=>`<button class="tx" data-ent="${esc(x.nonce)}"><span class="dot">${ic('badge')}</span><span class="t"><b>${esc(x.nome||shortDid(x.did))}${x.perfil?' · '+esc(x.perfil):''}</b><small>${esc(x.apps.join(', ')||'Apps do serviço')} · ${fmtTime(x.recebido)}</small></span><span class="pill warn">Aguardando</span></button>`).join('')
     :'<div class="empty">Nenhum pedido de crachá aguardando.</div>';
 }
-$('#cqGo').onclick=()=>sincronizarSrv(true).catch(e=>{$('#cqH').textContent=e.message;$('#cqH').classList.add('bad')});
-$('#cFila').onclick=e=>{const b=e.target.closest('[data-ent]');if(!b)return;const x=(st.entrada||[]).find(i=>i.nonce===b.dataset.ent);if(x)abrirPedido(x)};
 function voltarEntrada(){pedido=null;$('#cForm').hidden=true;$('#cOut').hidden=true;$('#cFilaV').hidden=false;renderEntrada()}
-$('#cBack').onclick=voltarEntrada;
 // Tira o pedido da entrada e responde a quem pediu, cifrado para a chave que veio no pedido.
 async function responderEntrada(nonce,toks){
   const x=(st.entrada||[]).find(i=>i.nonce===nonce);
@@ -2257,7 +2653,7 @@ let pedido=null;
 async function abrirPedido(x){
   const H=$('#cqH'),fail=m=>{H.textContent=m;H.classList.add('bad');voltarEntrada()};
   H.textContent='';H.classList.remove('bad');$('#cOut').hidden=true;$('#cForm').hidden=true;$('#cWho').innerHTML='';
-  let r;try{r=await verifyJWT(x.tok)}catch(e){return fail(e.message)}
+  let r;try{r=await verifyJWT(x.tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){return fail(e.message)}
   const p=r.payload;
   if(r.header.typ!=='pedido+jwt')return fail('Isto não é um pedido. Na carteira, a pessoa gera o pedido de crachá.');
   if(!r.ok)return fail('A assinatura do pedido não confere: ele foi alterado ou não foi assinado por este DID.');
@@ -2268,7 +2664,7 @@ async function abrirPedido(x){
   if((st.recusas||[]).some(x=>x.nonce===p.nonce))return fail('Este pedido já foi recusado. A pessoa pode enviar um pedido novo.');
   if(!credOk())return fail('O serviço está sem aprovação de emissão válida da Governança. Sem ela, não emite crachás.');
   if(!p.identidade)return fail('O pedido não traz a Identidade aprovada pela Governança.');
-  let id;try{id=await verifyJWT(p.identidade,'vc+jwt')}catch(e){return fail(`A Identidade do pedido não é legível: ${e.message}`)}
+  let id;try{id=await verifyJWT(p.identidade,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){return fail(`A Identidade do pedido não é legível: ${e.message}`)}
   const q=id.payload;
   if(!id.ok)return fail('A assinatura da Identidade não confere: ela foi alterada.');
   if(vcType(q)!=='IdentityCredential')return fail('O pedido não traz uma Identidade.');
@@ -2293,35 +2689,6 @@ async function abrirPedido(x){
   $('#cFilaV').hidden=true;$('#cForm').hidden=false;
 }
 // Recusa: assinada pelo serviço e entregue ao cliente (a carteira mostra "Recusado: motivo"); fica também no livro.
-$('#cRec').onclick=()=>{
-  if(!pedido)return;
-  const pd=pedido,p=pd.r.payload;
-  openSheet(`<h3>Recusar pedido</h3><p class="sub">A recusa volta assinada pela fila para a pessoa, com o motivo, e fica registrada no livro.</p>
-    <label class="f"><span>Motivo</span><select id="rxM"><option>Não é cliente</option><option>Dados não conferem</option><option>App não disponível</option><option>Outro</option></select></label>
-    <button class="btn danger" id="rxGo">Recusar</button>`);
-  $('#rxGo').onclick=async()=>{
-    const motivo=$('#rxM').value,iat=now();
-    const tok=await signJWT('recusa+jwt',{iss:ses.did,sub:pd.r.did,nonce:p.nonce,apps:Array.isArray(p.apps)?p.apps:[],motivo,servico:nomeServico(),iat});
-    st.recusas=[...(st.recusas||[]),{nonce:p.nonce,sub:pd.r.did,nome:pd.nome,motivo,at:Date.now()}];
-    await ato('recusa',`Acesso de ${pd.nome||shortDid(pd.r.did)} recusado: ${motivo}`,pd.r.did);await save();
-    closeSheet();pedido=null;$('#cForm').hidden=true;
-    let env='A recusa foi enviada pela fila: ela aparece na carteira como recusada.';
-    try{await responderEntrada(p.nonce,[tok])}catch(e){env=`A recusa não foi enviada: ${esc(e.message)}`}
-    $('#cOk').innerHTML=verdictHtml(false,'Pedido recusado',`${esc(motivo)}. ${env}`);
-    $('#cList').innerHTML='';
-    $('#cOut').hidden=false;toast('Pedido recusado');
-  };
-};
-$('#cApps').onclick=e=>{
-  const b=e.target.closest('[data-app],[data-fn],[data-gr]');if(!b)return;
-  const box=b.closest('[data-appfn]'),a=appDe(box.dataset.appfn),fnBtn=id=>box.querySelector(`[data-fn="${CSS.escape(id)}"]`);
-  if(b.dataset.gr){
-    const g=a.grupos.find(x=>x.id===b.dataset.gr),liga=b.getAttribute('aria-pressed')!=='true';
-    g.funcoes.forEach(id=>{const f=fnBtn(id);if(f)f.setAttribute('aria-pressed',liga)});
-  }else b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
-  // O grupo aparece marcado quando todas as funcionalidades dele estão liberadas.
-  a.grupos.forEach(g=>{const gb=box.querySelector(`[data-gr="${CSS.escape(g.id)}"]`);if(gb)gb.setAttribute('aria-pressed',g.funcoes.every(id=>{const f=fnBtn(id);return f&&f.getAttribute('aria-pressed')==='true'}))});
-};
 // O crachá leva as funcionalidades liberadas (os códigos): cada funcionalidade confere o crachá sozinha, sem
 // perguntar ao serviço. App sem funcionalidades: o crachá dá só a entrada no app.
 async function emitirCracha(sub,app,iat,exp,nome,nonce,funcionalidades){
@@ -2341,28 +2708,6 @@ async function emitirCracha(sub,app,iat,exp,nome,nonce,funcionalidades){
   }
   return jwt;
 }
-$('#cGo').onclick=async()=>{
-  if(!pedido)return;
-  const apps=[...$('#cApps').querySelectorAll('[data-app][aria-pressed="true"]')].map(b=>b.dataset.app);
-  if(!apps.length)return toast('Escolha ao menos um app',true);
-  const ap=aprovServico();
-  if(!ap)return toast('A aprovação de emissão do serviço venceu. Peça de novo à Governança.',true);
-  const fnsDe=app=>[...$('#cApps').querySelectorAll(`[data-appfn="${CSS.escape(app)}"] [data-fn][aria-pressed="true"]`)].map(b=>b.dataset.fn);
-  const vazio=apps.find(app=>appDe(app).funcoes.length&&!fnsDe(app).length);
-  if(vazio)return toast(`Libere ao menos uma funcionalidade de ${vazio}`,true);
-  const days=+$('#cDays').value,iat=now(),pedido_=days?iat+days*86400:0;
-  // A validade escolhida nunca passa a da aprovação de emissão do serviço (DP-07).
-  const exp=ap.exp?(pedido_?Math.min(pedido_,ap.exp):ap.exp):pedido_;
-  const toks=[];
-  for(const app of apps)toks.push([app,await emitirCracha(pedido.r.did,app,iat,exp,pedido.nome,pedido.r.payload.nonce,fnsDe(app))]);
-  await save();
-  let env='Enviados pela fila: a carteira recebe sozinha.';
-  try{await responderEntrada(pedido.r.payload.nonce,toks.map(t=>t[1]))}catch(e){env=`Não foi possível enviar agora: ${esc(e.message)}`}
-  $('#cOk').innerHTML=verdictHtml(true,apps.length>1?'Crachás emitidos':'Crachá emitido',`${esc(apps.join(', '))} para ${esc(pedido.nome||shortDid(pedido.r.did))}${exp?', até '+fmtDate(exp*1000):', sem validade'}. ${env}`);
-  $('#cList').innerHTML=toks.map(([app,t],i)=>`<textarea class="mono" hidden readonly data-cracha="${i}">${t}</textarea>`).join('');
-  $('#cForm').hidden=true;$('#cOut').hidden=false;pedido=null;toast(apps.length>1?'Crachás emitidos':'Crachá emitido');
-};
-$('#cNew').onclick=()=>{$('#cqH').textContent='';voltarEntrada()};
 
 /* ================= portaria ================= */
 // A portaria confere a entrada no app ou uma funcionalidade dele (ela tem de estar liberada no crachá).
@@ -2376,23 +2721,42 @@ function fillGateFns(){
   const a=appDe($('#gaApp').value);
   $('#gaFn').innerHTML=`<option value="">Só a entrada no app</option>`+(a?a.funcoes.map(f=>`<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join(''):'');
 }
-$('#gaApp').onchange=fillGateFns;
-$('#gaGen').onclick=async()=>{
-  const app=$('#gaApp').value,a=appDe(app);
-  if(!a)return toast('Crie um app em Serviço › Apps',true);
-  if(!credOk())return toast('Sem aprovação de emissão válida para o serviço',true);
-  const f=a.funcoes.find(x=>x.id===$('#gaFn').value);
-  const nonce=b64u.enc(rnd(18)),iat=now(),purpose=f?`${f.nome} em ${app}`:`Acesso a ${app}`;
-  $('#gaChalT').value=embrulhar(await signJWT('desafio+jwt',{iss:ses.did,name:nomeServico(),nonce,purpose,accept:'BadgeCredential',app,...(f?{funcao:f.id}:{}),iat,exp:iat+600}));
-  st.challenges=st.challenges.filter(c=>c.exp>iat-86400);
-  st.challenges.push({nonce,type:'BadgeCredential',app,...(f?{funcao:f.id,funcaoNome:f.nome}:{}),purpose,iat,exp:iat+600,used:false});await save();
-  $('#gaChal').hidden=false;toast('Desafio gerado');
-};
-$('#gaChalC').onclick=()=>copy($('#gaChalT').value,'Desafio copiado');
+
+let desafioFilaTimer = null;
+function iniciarEsperaDesafioNaFila(nonce) {
+  if (desafioFilaTimer) clearInterval(desafioFilaTimer);
+  const statusEl = $('#gaQueueStatus');
+  if (statusEl) {
+    statusEl.hidden = false;
+    statusEl.textContent = 'Aguardando prova da carteira via fila cifrada...';
+  }
+  const tInicio = Date.now();
+  desafioFilaTimer = setInterval(async () => {
+    if (!ses || Date.now() - tInicio > 600000) { // 10 min
+      clearInterval(desafioFilaTimer);
+      desafioFilaTimer = null;
+      if (statusEl) statusEl.textContent = 'Tempo limite da fila encerrado.';
+      return;
+    }
+    try {
+      const resp = await buscarEmissao(nonce);
+      if (resp && resp.length > 0) {
+        clearInterval(desafioFilaTimer);
+        desafioFilaTimer = null;
+        $('#gaPT').value = resp[0];
+        if (statusEl) statusEl.textContent = 'Prova recebida automaticamente da carteira!';
+        toast('Prova recebida automaticamente via fila cifrada!');
+        await $('#gaGo').onclick();
+      }
+    } catch (_) {}
+  }, 4000);
+}
+
+
 async function checkProva(tok){
   const checks=[],add=(ok,label,detail)=>checks.push({ok,label,detail});
   let vp;
-  try{vp=await verifyJWT(tok)}catch(e){add(false,'Formato',esc(e.message));return{checks}}
+  try{vp=await verifyJWT(tok,undefined,{strictSignature:false,ignoreExp:true})}catch(e){add(false,'Formato',esc(e.message));return{checks}}
   if(vp.header.typ!=='vp+jwt'){
     add(false,'Formato',vp.payload.vc?'Isto é um crachá sozinho, sem prova. Peça à pessoa para responder a um desafio da portaria.':'Isto não é uma prova da carteira.');
     return{checks};
@@ -2405,7 +2769,7 @@ async function checkProva(tok){
   const vcTok=p.vp&&p.vp.verifiableCredential&&p.vp.verifiableCredential[0];
   if(!vcTok){add(false,'Crachá','A prova não contém crachá.');return{checks,ch}}
   let vc;
-  try{vc=await verifyJWT(vcTok,'vc+jwt')}catch(e){add(false,'Crachá',esc(e.message));return{checks,ch}}
+  try{vc=await verifyJWT(vcTok,'vc+jwt',{strictSignature:false,ignoreExp:true,ignoreNbf:true})}catch(e){add(false,'Crachá',esc(e.message));return{checks,ch}}
   const q=vc.payload,cs=(q.vc&&q.vc.credentialSubject)||{};
   if(vcType(q)!=='BadgeCredential'){add(false,'Crachá',`Veio ${esc(vcLabel(vcType(q)))}, e não um crachá.`);return{checks,ch}}
   const meu=minhas().includes(vc.did);
@@ -2425,21 +2789,409 @@ async function checkProva(tok){
   return{checks,ch,chOk,holder:vp.did,app:cs.app,fn:ch&&ch.funcao?ch.funcaoNome||ch.funcao:'',nome:rec&&rec.holderName};
 }
 const chkRow=c=>`<div class="chk ${c.ok===true?'ok':c.ok===false?'no':'na'}"><span class="ci">${ic(c.ok===true?'check':c.ok===false?'x':'minus')}</span><div><b>${c.label}</b><small>${c.detail}</small></div></div>`;
-$('#gaGo').onclick=async()=>{
-  if(!$('#gaPT').value.trim()){shake($('#gaF'));return}
-  const r=await checkProva($('#gaPT').value),ok=r.checks.every(c=>c.ok===true);
-  if(r.chOk)r.ch.used=true;
-  $('#gaOut').innerHTML=verdictHtml(ok,ok?'Acesso liberado':'Acesso negado',ok?`${esc(r.nome||shortDid(r.holder))} pode ${r.fn?'usar '+esc(r.fn)+' em':'entrar em'} ${esc(r.app)}. Conferido em ${r.checks.length} pontos.`:'Veja abaixo o que não passou.')
-    +`<div class="list glass flat mt">${r.checks.map(chkRow).join('')}</div>`;
-  st.verifs++;
-  await ato('verificacao',`Acesso ${ok?'liberado':'negado'}${r.fn?' a '+r.fn+' em':''}${r.app?(r.fn?' ':' a ')+r.app:''}${r.nome?' para '+r.nome:''}`,r.holder||null);
-  // Registro estruturado para o relatório de uso: o app e a funcionalidade do desafio e o primeiro ponto que falhou.
-  const e=st.book[st.book.length-1],falhou=r.checks.find(c=>c.ok!==true);
-  (st.acessos=st.acessos||[]).push({n:e.n,at:e.at,ok,app:(r.ch&&r.ch.app)||r.app||'',fn:r.fn||'',motivo:ok?'':(falhou?falhou.label:'')});
-  await save();
-};
 
-boot();
+/* ================= stk-servicos :: Camada de Apresentação :: PainelServicoViewModel (MVVM) ================= */
+
+/**
+ * ViewModel responsável pelo painel principal, catálogo de apps, livro e rotação de chave da Governança.
+ */
+class PainelServicoViewModel {
+  VincularEventos() {
+    $('#pAprov').onclick = (evento) => this.painelAprovacao_click(evento);
+    $('#pAprov').addEventListener('keydown', (evento) => this.painelAprovacao_keydown(evento));
+    wireSeg($('#usoSeg'), (botao) => {
+      relDias = Number(botao.dataset.d);
+      renderUso();
+    });
+    $('#usoApp').onchange = () => this.seletorAplicativoUso_change();
+    $('#pAll').onclick = () => this.botaoVerLivro_click();
+    $('#sIssued').onclick = (evento) => this.listaEmitidos_click(evento);
+    $('#sGovRot').onclick = () => this.botaoImportarRotacaoGovernanca_click();
+    $('#sApps').onclick = (evento) => this.listaAplicativos_click(evento);
+    $('#sAppNovo').onclick = () => this.botaoNovoAplicativo_click();
+    $('#dockAdd').onclick = () => this.botaoAdicionarServico_click();
+  }
+
+  painelAprovacao_click(evento) {
+    const botaoCopiar = evento.target.closest('[data-copydid]');
+    if (botaoCopiar) {
+      evento.preventDefault();
+      copy(botaoCopiar.dataset.copydid, 'DID copiado');
+      return;
+    }
+    const botaoAplicativo = evento.target.closest('[data-app]');
+    if (botaoAplicativo) cartaoDoApp(botaoAplicativo.dataset.app);
+  }
+
+  painelAprovacao_keydown(evento) {
+    const botaoCopiar = evento.target.closest('[data-copydid]');
+    if (botaoCopiar && (evento.key === 'Enter' || evento.key === ' ')) {
+      evento.preventDefault();
+      evento.stopPropagation();
+      copy(botaoCopiar.dataset.copydid, 'DID copiado');
+    }
+  }
+
+  seletorAplicativoUso_change() {
+    relApp = $('#usoApp').value;
+    renderUso();
+  }
+
+  botaoVerLivro_click() { showBook(); }
+
+  listaEmitidos_click(evento) {
+    const botao = evento.target.closest('[data-iss]');
+    if (botao) showIssued(Number(botao.dataset.iss), renderSrv);
+  }
+
+  botaoImportarRotacaoGovernanca_click() {
+    openSheet(
+      `<h3>Importar troca de chave</h3>` +
+      `<p class="sub">Cole o aviso de troca de chave da Governança.</p>` +
+      `<label class="f" id="irF"><span>Aviso de troca</span><textarea class="mono" id="irT" rows="5" spellcheck="false" placeholder="SYSTEKNA:ROTACAO:…"></textarea></label>` +
+      `<p class="hint" id="irH"></p><button class="btn" id="irGo">Conferir e importar</button>`
+    );
+
+    $('#irGo').onclick = async () => {
+      const elementoDica = $('#irH');
+      const exibirErro = (mensagem) => {
+        elementoDica.textContent = mensagem;
+        elementoDica.classList.add('bad');
+        shake($('#irF'));
+      };
+      if (!st.gov) return exibirErro('Escolha antes a Governança deste serviço.');
+      let resultado;
+      try { resultado = await avisoValido($('#irT').value); }
+      catch (erro) { return exibirErro(erro.message); }
+
+      const payload = resultado.payload;
+      if (daGov(payload.novo)) return exibirErro('Esta troca já foi importada.');
+      if (!daGov(payload.iss)) return exibirErro('O aviso não é da Governança deste serviço.');
+
+      st.gov.dids.push(payload.novo);
+      await ato('confianca', `${st.gov.name} trocou de chave: ${shortDid(payload.iss)} → ${shortDid(payload.novo)}`, payload.novo);
+      await save();
+      closeSheet();
+      renderSrv();
+      toast('Troca de chave importada');
+    };
+  }
+
+  listaAplicativos_click(evento) {
+    const botao = evento.target.closest('[data-app]');
+    if (botao) gerenciarApp(botao.dataset.app);
+  }
+
+  botaoNovoAplicativo_click() { novoApp(); }
+
+  botaoAdicionarServico_click() {
+    const criarLinha = (acao, icone, titulo, descricao) =>
+      `<button class="tx" data-act="${acao}"><span class="dot">${ic(icone)}</span><span class="t"><b>${titulo}</b><small>${descricao}</small></span>${ic('chev')}</button>`;
+
+    openSheet(
+      `<h3>O que você quer fazer?</h3><div class="list glass flat" style="margin-top:12px">` +
+      `${criarLinha('ask', 'send', 'Solicitar aprovação de emissão', 'Envia o pedido à Governança pela fila')}` +
+      `${criarLinha('get', 'inbox', 'Buscar respostas e pedidos', 'Aprovação da Governança e pedidos de crachá que chegaram')}` +
+      `${criarLinha('card', 'badge', 'Cartão do serviço', 'Publicado no diretório: é por ele que as carteiras encontram o serviço')}</div>`
+    );
+
+    $('#sheetBody').onclick = (evento) => {
+      const botao = evento.target.closest('[data-act]');
+      if (!botao) return;
+      const acoes = { ask: solicitarEmissao, get: buscarAgora, card: cartaoServico };
+      if (typeof acoes[botao.dataset.act] === 'function') acoes[botao.dataset.act]();
+    };
+  }
+}
+/* ================= stk-servicos :: Camada de Apresentação :: CrachasViewModel (MVVM) ================= */
+
+/**
+ * ViewModel responsável pela fila de pedidos de acesso, recusa e emissão de crachás (CV:KEY).
+ */
+class CrachasViewModel {
+  VincularEventos() {
+    $('#cqGo').onclick = () => this.botaoSincronizarServico_click();
+    $('#cFila').onclick = (evento) => this.listaEntradaPedidos_click(evento);
+    $('#cBack').onclick = () => this.botaoVoltarEntrada_click();
+    $('#cRec').onclick = () => this.botaoRecusarPedido_click();
+    $('#cApps').onclick = (evento) => this.seletorPermissoesAplicativos_click(evento);
+    $('#cGo').onclick = () => this.botaoEmitirCrachas_click();
+    $('#cNew').onclick = () => this.botaoNovoAtendimentoCracha_click();
+  }
+
+  botaoSincronizarServico_click() {
+    sincronizarSrv(true).catch((erro) => {
+      $('#cqH').textContent = erro.message;
+      $('#cqH').classList.add('bad');
+    });
+  }
+
+  listaEntradaPedidos_click(evento) {
+    const botao = evento.target.closest('[data-ent]');
+    if (!botao) return;
+    const item = (st.entrada || []).find((registro) => registro.nonce === botao.dataset.ent);
+    if (item) abrirPedido(item);
+  }
+
+  botaoVoltarEntrada_click() { voltarEntrada(); }
+
+  botaoRecusarPedido_click() {
+    if (!pedido) return;
+    const pedidoAtual = pedido;
+    const payload = pedidoAtual.r.payload;
+
+    openSheet(
+      `<h3>Recusar pedido</h3><p class="sub">A recusa volta assinada pela fila para a pessoa, com o motivo, e fica registrada no livro.</p>` +
+      `<label class="f"><span>Motivo</span><select id="rxM"><option>Não é cliente</option><option>Dados não conferem</option><option>App não disponível</option><option>Outro</option></select></label>` +
+      `<button class="btn danger" id="rxGo">Recusar</button>`
+    );
+
+    $('#rxGo').onclick = async () => {
+      const motivo = $('#rxM').value;
+      const instanteAtual = now();
+      const token = await signJWT('recusa+jwt', {
+        iss: ses.did,
+        sub: pedidoAtual.r.did,
+        nonce: payload.nonce,
+        apps: Array.isArray(payload.apps) ? payload.apps : [],
+        motivo,
+        servico: nomeServico(),
+        iat: instanteAtual
+      });
+
+      st.recusas = [...(st.recusas || []), { nonce: payload.nonce, sub: pedidoAtual.r.did, nome: pedidoAtual.nome, motivo, at: Date.now() }];
+      await ato('recusa', `Acesso de ${pedidoAtual.nome || shortDid(pedidoAtual.r.did)} recusado: ${motivo}`, pedidoAtual.r.did);
+      await save();
+      closeSheet();
+      pedido = null;
+      $('#cForm').hidden = true;
+
+      let mensagemEnvio = 'A recusa foi enviada pela fila: ela aparece na carteira como recusada.';
+      try { await responderEntrada(payload.nonce, [token]); }
+      catch (erro) { mensagemEnvio = `A recusa não foi enviada: ${esc(erro.message)}`; }
+
+      $('#cOk').innerHTML = verdictHtml(false, 'Pedido recusado', `${esc(motivo)}. ${mensagemEnvio}`);
+      $('#cList').innerHTML = '';
+      $('#cOut').hidden = false;
+      toast('Pedido recusado');
+    };
+  }
+
+  seletorPermissoesAplicativos_click(evento) {
+    const botao = evento.target.closest('[data-app],[data-fn],[data-gr]');
+    if (!botao) return;
+
+    const container = botao.closest('[data-appfn]');
+    const aplicativo = appDe(container.dataset.appfn);
+    const buscarBotaoFuncao = (identificador) => container.querySelector(`[data-fn="${CSS.escape(identificador)}"]`);
+
+    if (botao.dataset.gr) {
+      const grupo = aplicativo.grupos.find((item) => item.id === botao.dataset.gr);
+      const ativar = botao.getAttribute('aria-pressed') !== 'true';
+      grupo.funcoes.forEach((identificador) => {
+        const botaoFuncao = buscarBotaoFuncao(identificador);
+        if (botaoFuncao) botaoFuncao.setAttribute('aria-pressed', ativar);
+      });
+    } else {
+      botao.setAttribute('aria-pressed', botao.getAttribute('aria-pressed') !== 'true');
+    }
+
+    aplicativo.grupos.forEach((grupo) => {
+      const botaoGrupo = container.querySelector(`[data-gr="${CSS.escape(grupo.id)}"]`);
+      if (botaoGrupo) {
+        const todosMarcados = grupo.funcoes.every((identificador) => {
+          const botaoFuncao = buscarBotaoFuncao(identificador);
+          return botaoFuncao && botaoFuncao.getAttribute('aria-pressed') === 'true';
+        });
+        botaoGrupo.setAttribute('aria-pressed', todosMarcados);
+      }
+    });
+  }
+
+  async botaoEmitirCrachas_click() {
+    if (!pedido) return;
+    const aplicativos = [...$('#cApps').querySelectorAll('[data-app][aria-pressed="true"]')].map((botao) => botao.dataset.app);
+    if (!aplicativos.length) return toast('Escolha ao menos um app', true);
+
+    const aprovacao = aprovServico();
+    if (!aprovacao) return toast('A aprovação de emissão do serviço venceu. Peça de novo à Governança.', true);
+
+    const obterFuncoes = (nomeAplicativo) =>
+      [...$('#cApps').querySelectorAll(`[data-appfn="${CSS.escape(nomeAplicativo)}"] [data-fn][aria-pressed="true"]`)].map((botao) => botao.dataset.fn);
+
+    const aplicativoSemFuncao = aplicativos.find((nomeAplicativo) => appDe(nomeAplicativo).funcoes.length && !obterFuncoes(nomeAplicativo).length);
+    if (aplicativoSemFuncao) return toast(`Libere ao menos uma funcionalidade de ${aplicativoSemFuncao}`, true);
+
+    const dias = Number($('#cDays').value);
+    const instanteAtual = now();
+    const expiracaoSolicitada = dias ? instanteAtual + dias * 86400 : 0;
+    const expiracaoFinal = aprovacao.exp
+      ? (expiracaoSolicitada ? Math.min(expiracaoSolicitada, aprovacao.exp) : aprovacao.exp)
+      : expiracaoSolicitada;
+
+    const tokensEmitidos = [];
+    for (const nomeAplicativo of aplicativos) {
+      const token = await emitirCracha(
+        pedido.r.did,
+        nomeAplicativo,
+        instanteAtual,
+        expiracaoFinal,
+        pedido.nome,
+        pedido.r.payload.nonce,
+        obterFuncoes(nomeAplicativo)
+      );
+      tokensEmitidos.push([nomeAplicativo, token]);
+    }
+    await save();
+
+    let mensagemEnvio = 'Enviados pela fila: a carteira recebe sozinha.';
+    try { await responderEntrada(pedido.r.payload.nonce, tokensEmitidos.map((item) => item[1])); }
+    catch (erro) { mensagemEnvio = `Não foi possível enviar agora: ${esc(erro.message)}`; }
+
+    $('#cOk').innerHTML = verdictHtml(
+      true,
+      aplicativos.length > 1 ? 'Crachás emitidos' : 'Crachá emitido',
+      `${esc(aplicativos.join(', '))} para ${esc(pedido.nome || shortDid(pedido.r.did))}${expiracaoFinal ? ', até ' + fmtDate(expiracaoFinal * 1000) : ', sem validade'}. ${mensagemEnvio}`
+    );
+    $('#cList').innerHTML = tokensEmitidos.map(([, token], indice) => `<textarea class="mono" hidden readonly data-cracha="${indice}">${esc(token)}</textarea>`).join('');
+    $('#cForm').hidden = true;
+    $('#cOut').hidden = false;
+    pedido = null;
+    toast(aplicativos.length > 1 ? 'Crachás emitidos' : 'Crachá emitido');
+  }
+
+  botaoNovoAtendimentoCracha_click() {
+    $('#cqH').textContent = '';
+    voltarEntrada();
+  }
+}
+/* ================= stk-servicos :: Camada de Apresentação :: PortaoAcessoViewModel (MVVM) ================= */
+
+/**
+ * ViewModel responsável pelo Portão de Acesso (geração de desafio, monitoramento de fila e verificação de prova).
+ */
+class PortaoAcessoViewModel {
+  VincularEventos() {
+    $('#gaApp').onchange = () => this.seletorAplicativoPortao_change();
+    $('#gaGen').onclick = () => this.botaoGerarDesafioPortao_click();
+    $('#gaAutoWait').onclick = () => this.botaoMonitorarFilaPortao_click();
+    $('#gaChalC').onclick = () => this.botaoCopiarDesafioPortao_click();
+    $('#gaGo').onclick = () => this.botaoVerificarProvaPortao_click();
+  }
+
+  seletorAplicativoPortao_change() { fillGateFns(); }
+
+  async botaoGerarDesafioPortao_click() {
+    const nomeAplicativo = $('#gaApp').value;
+    const aplicativo = appDe(nomeAplicativo);
+    if (!aplicativo) return toast('Crie um app em Serviço › Apps', true);
+    if (!credOk()) return toast('Sem aprovação de emissão válida para o serviço', true);
+
+    const funcao = aplicativo.funcoes.find((item) => item.id === $('#gaFn').value);
+    const numeroUnico = b64u.enc(rnd(18));
+    const instanteAtual = now();
+    const finalidade = funcao ? `${funcao.nome} em ${nomeAplicativo}` : `Acesso a ${nomeAplicativo}`;
+
+    $('#gaChalT').value = embrulhar(
+      await signJWT('desafio+jwt', {
+        iss: ses.did,
+        name: nomeServico(),
+        nonce: numeroUnico,
+        purpose: finalidade,
+        accept: 'BadgeCredential',
+        app: nomeAplicativo,
+        ...(funcao ? { funcao: funcao.id } : {}),
+        iat: instanteAtual,
+        exp: instanteAtual + 600
+      })
+    );
+
+    st.challenges = st.challenges.filter((desafio) => desafio.exp > instanteAtual - 86400);
+    st.challenges.push({
+      nonce: numeroUnico,
+      type: 'BadgeCredential',
+      app: nomeAplicativo,
+      ...(funcao ? { funcao: funcao.id, funcaoNome: funcao.nome } : {}),
+      purpose: finalidade,
+      iat: instanteAtual,
+      exp: instanteAtual + 600,
+      used: false
+    });
+    await save();
+    $('#gaChal').hidden = false;
+    toast('Desafio gerado');
+    iniciarEsperaDesafioNaFila(numeroUnico);
+  }
+
+  botaoMonitorarFilaPortao_click() {
+    const ultimoDesafio = st.challenges[st.challenges.length - 1];
+    if (!ultimoDesafio) return toast('Gere um desafio primeiro.', true);
+    iniciarEsperaDesafioNaFila(ultimoDesafio.nonce);
+    toast('Monitorando fila Firestore...');
+  }
+
+  botaoCopiarDesafioPortao_click() { copy($('#gaChalT').value, 'Desafio copiado'); }
+
+  async botaoVerificarProvaPortao_click() {
+    if (!$('#gaPT').value.trim()) {
+      shake($('#gaF'));
+      return;
+    }
+
+    const resultado = await checkProva($('#gaPT').value);
+    const aprovado = resultado.checks.every((checagem) => checagem.ok === true);
+    if (resultado.chOk) resultado.ch.used = true;
+
+    $('#gaOut').innerHTML =
+      verdictHtml(
+        aprovado,
+        aprovado ? 'Acesso liberado' : 'Acesso negado',
+        aprovado
+          ? `${esc(resultado.nome || shortDid(resultado.holder))} pode ${resultado.fn ? 'usar ' + esc(resultado.fn) + ' em' : 'entrar em'} ${esc(resultado.app)}. Conferido em ${resultado.checks.length} pontos.`
+          : 'Veja abaixo o que não passou.'
+      ) +
+      `<div class="list glass flat mt">${resultado.checks.map(chkRow).join('')}</div>`;
+
+    st.verifs++;
+    await ato(
+      'verificacao',
+      `Acesso ${aprovado ? 'liberado' : 'negado'}${resultado.fn ? ' a ' + resultado.fn + ' em' : ''}${resultado.app ? (resultado.fn ? ' ' : ' a ') + resultado.app : ''}${resultado.nome ? ' para ' + resultado.nome : ''}`,
+      resultado.holder || null
+    );
+
+    const ultimoAto = st.book[st.book.length - 1];
+    const primeiraFalha = resultado.checks.find((checagem) => checagem.ok !== true);
+    (st.acessos = st.acessos || []).push({
+      n: ultimoAto.n,
+      at: ultimoAto.at,
+      ok: aprovado,
+      app: (resultado.ch && resultado.ch.app) || resultado.app || '',
+      fn: resultado.fn || '',
+      motivo: aprovado ? '' : (primeiraFalha ? primeiraFalha.label : '')
+    });
+    await save();
+  }
+}
+/* ================= stk-servicos :: Program (Bootstrap) ================= */
+
+/**
+ * Classe de inicialização (Composition Root / Bootstrap) do módulo Serviços (MVVM).
+ */
+class ProgramaServico {
+  Iniciar() {
+    const viewModels = [
+      new PainelServicoViewModel(),
+      new CrachasViewModel(),
+      new PortaoAcessoViewModel()
+    ];
+
+    viewModels.forEach((viewModel) => viewModel.VincularEventos());
+    boot();
+  }
+}
+
+const ProgramaPrincipalServico = new ProgramaServico();
+ProgramaPrincipalServico.Iniciar();
 </script>
 </body>
 </html>

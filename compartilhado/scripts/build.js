@@ -2,7 +2,7 @@
 //   node compartilhado/scripts/build.js          grava carteira-, governanca- e servicos-systekna.html
 //   node compartilhado/scripts/build.js --check  só confere se os HTML publicados estão em dia com o código-fonte
 //
-// Em <app>/src/pagina.html, uma linha `<!-- @inclui caminho -->` é trocada pelo conteúdo do
+// Em <app>/src/index.html, uma linha `<!-- @inclui caminho -->` é trocada pelo conteúdo do
 // arquivo (caminho relativo à página). O núcleo comum fica em compartilhado/src/.
 const crypto = require('crypto');
 const fs = require('fs');
@@ -40,7 +40,7 @@ const conferir = process.argv.includes('--check');
 let desatualizados = 0;
 for (const app of APPS) {
   const saida = path.join(RAIZ, `${app}-systekna.html`);
-  const pagina = path.join(RAIZ, `stk-${app}`, 'src', 'pagina.html');
+  const pagina = path.join(RAIZ, `stk-${app}`, 'src', 'index.html');
   const html = aplicaCsp(monta(pagina).replaceAll('{{versao}}', VERSAO), path.relative(RAIZ, pagina));
   const atual = fs.existsSync(saida) ? fs.readFileSync(saida, 'utf8') : null;
   if (conferir) {

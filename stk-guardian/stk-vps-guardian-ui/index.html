@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#168a5b">
+<title>Painel do Guardian</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="theme-dark.css">
+<script src="theme.js"></script>
+<script src="api.js" defer></script>
+<script src="vendor/qrcode.js" defer></script>
+<script src="kit.js" defer></script>
+<script src="login.js" defer></script>
+<script src="app.js" defer></script>
+<script src="menu.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true" focusable="false">
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-indent" viewBox="0 0 24 24"><path d="M21 6H11M21 12H11M21 18H11M3 8l4 4-4 4"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-log-in" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+  <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.429a5 5 0 0 1 7 0M5 12.859a10 10 0 0 1 5.17-2.69M19 12.859a10 10 0 0 0-2.007-1.523M2 8.82a15 15 0 0 1 4.177-2.643M22 8.82a15 15 0 0 0-11.288-3.764M2 2l20 20"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><path d="m15.5 7.5 3 3L22 7l-3-3m-3.5 3.5L19 4m2-2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+</svg>
+<noscript><p class="login">Este painel precisa de JavaScript.</p></noscript>
+<a class="skip" href="#content" id="skip">Ir para o conteúdo</a>
+
+<div id="offline" role="alert"></div>
+
+<main class="login" id="login-view" hidden>
+  <div class="login-head"><span class="brand"><span class="logo-badge"><svg class="i" aria-hidden="true"><use href="#i-shield"></use></svg></span>VPS Guardian</span><button type="button" class="btn btn-icon" data-theme-toggle aria-label="Trocar tema"><svg class="i" aria-hidden="true"><use href="#i-contrast"></use></svg></button></div>
+  <div class="card-container">
+    <h1 id="h-login" tabindex="-1">Entrar</h1>
+    <p class="dim small" id="login-sub">Acesso dos operadores da Systekna.</p>
+    <div id="login-msg" role="alert"></div>
+    <form id="login-form" data-step="password" method="post" action="#" novalidate>
+      <div class="field"><label for="username">Usuário</label><input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></div>
+      <div class="field"><label for="password">Senha</label>
+        <div class="input-row"><input class="input" id="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <button type="button" class="btn btn-icon" data-eye aria-pressed="false" aria-label="Mostrar senha" aria-controls="password"><svg class="i" aria-hidden="true"><use href="#i-eye"></use></svg></button></div>
+      </div>
+      <button class="btn btn-primary" type="submit" id="login-submit"><svg class="i" aria-hidden="true"><use href="#i-log-in"></use></svg><span>Entrar</span></button>
+      <button type="button" class="link-btn" id="forgot">Esqueci a senha</button>
+    </form>
+    <form id="mfa-form" data-step="mfa" method="post" action="#" novalidate hidden>
+      <div class="field"><label for="totp">Código de 6 dígitos</label><input class="input" id="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="totp-hint"><span class="small dim" id="totp-hint">Do aplicativo autenticador.</span></div>
+      <button class="btn btn-primary" type="submit" id="mfa-submit"><svg class="i" aria-hidden="true"><use href="#i-log-in"></use></svg><span>Confirmar</span></button>
+      <button type="button" class="btn" data-back="password"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"></use></svg><span>Voltar</span></button>
+      <button type="button" class="link-btn" id="lost">Perdi o celular</button>
+    </form>
+    <form id="enroll-form" data-step="enroll" method="post" action="#" novalidate hidden>
+      <ol class="steps">
+        <li>No celular, abra um aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou outro).</li>
+        <li>Adicione uma conta e aponte a câmera para o quadrado abaixo.</li>
+        <li>Digite o código de 6 números que aparecer.</li>
+      </ol>
+      <canvas class="qr" id="enroll-qr" role="img" aria-label="QR Code do autenticador. Se não puder ler, digite a chave abaixo."></canvas>
+      <div class="field"><span class="small dim" id="enroll-key-label">Sem câmera? Digite esta chave no aplicativo:</span><output class="input mono break" id="enroll-key" aria-labelledby="enroll-key-label"></output></div>
+      <div class="field"><label for="enroll-code">Código de 6 dígitos</label><input class="input" id="enroll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="enroll-code-hint"><span class="small dim" id="enroll-code-hint">Ele só é ativado depois que um código conferir.</span></div>
+      <button class="btn btn-primary" type="submit" id="enroll-submit"><svg class="i" aria-hidden="true"><use href="#i-shield"></use></svg><span>Ativar autenticador</span></button>
+      <button type="button" class="btn" data-back="password"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"></use></svg><span>Voltar</span></button>
+    </form>
+    <form id="lost-form" data-step="lost" method="post" action="#" novalidate hidden>
+      <div class="field"><label for="lost-words">As 12 palavras</label><textarea class="input words-input" id="lost-words" rows="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" required aria-describedby="lost-words-hint"></textarea><span class="small dim" id="lost-words-hint">Em inglês, na ordem do papel, separadas por espaço.</span></div>
+      <button class="btn btn-primary" type="submit" id="lost-submit"><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg><span>Continuar</span></button>
+      <button type="button" class="btn" data-back="mfa"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"></use></svg><span>Voltar</span></button>
+      <p class="small dim">Perdeu o celular e também as 12 palavras, ou esqueceu a senha e não tem as palavras? Quem cuida do servidor redefine o acesso com o comando <span class="mono break">redefinir-acesso &lt;usuário&gt;</span>.</p>
+    </form>
+    <form id="recover-form" data-step="recover" method="post" action="#" novalidate hidden>
+      <div class="field"><label for="rec-username">Usuário</label><input class="input" id="rec-username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required></div>
+      <div class="field"><label for="rec-words">As 12 palavras</label><textarea class="input words-input" id="rec-words" rows="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256" required aria-describedby="rec-words-hint"></textarea><span class="small dim" id="rec-words-hint">Em inglês, na ordem do papel, separadas por espaço.</span></div>
+      <div class="field"><label for="rec-code">Código de 6 dígitos</label><input class="input" id="rec-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="rec-code-hint"><span class="small dim" id="rec-code-hint">Do aplicativo autenticador.</span></div>
+      <div class="field"><label for="rec-password">Senha nova (mínimo 12 caracteres)</label>
+        <div class="input-row"><input class="input" id="rec-password" type="password" autocomplete="new-password" maxlength="256" required>
+        <button type="button" class="btn btn-icon" data-eye aria-pressed="false" aria-label="Mostrar senha" aria-controls="rec-password"><svg class="i" aria-hidden="true"><use href="#i-eye"></use></svg></button></div>
+      </div>
+      <div class="field"><label for="rec-repeat">Repita a senha nova</label>
+        <div class="input-row"><input class="input" id="rec-repeat" type="password" autocomplete="new-password" maxlength="256" required>
+        <button type="button" class="btn btn-icon" data-eye aria-pressed="false" aria-label="Mostrar senha" aria-controls="rec-repeat"><svg class="i" aria-hidden="true"><use href="#i-eye"></use></svg></button></div>
+      </div>
+      <button class="btn btn-primary" type="submit" id="recover-submit"><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg><span>Trocar a senha</span></button>
+      <button type="button" class="btn" data-back="password"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"></use></svg><span>Voltar</span></button>
+      <p class="small dim">Sem as 12 palavras ou sem o celular? Quem cuida do servidor redefine o acesso com o comando <span class="mono break">redefinir-acesso &lt;usuário&gt;</span>.</p>
+    </form>
+  </div>
+</main>
+
+<div id="app" hidden>
+  <header class="header">
+    <div class="header-content">
+      <button type="button" class="menu-toggle" id="menu-toggle" aria-label="Menu" title="Alternar menu (expandir ou recolher)" aria-expanded="true" aria-controls="sidebar"><svg class="i" aria-hidden="true"><use href="#i-menu"></use></svg></button>
+      <span class="brand"><span class="logo-badge"><svg class="i" aria-hidden="true"><use href="#i-shield"></use></svg></span><span class="brand-text"><span class="brand-name">VPS Guardian</span><span class="brand-sub">Livro de registros da Systekna</span></span></span>
+      <span class="auth-status" id="who"></span>
+      <button type="button" class="btn btn-icon" data-theme-toggle aria-label="Trocar tema"><svg class="i" aria-hidden="true"><use href="#i-contrast"></use></svg></button>
+      <button type="button" class="btn btn-icon" id="logout" aria-label="Sair"><svg class="i" aria-hidden="true"><use href="#i-log-out"></use></svg></button>
+    </div>
+  </header>
+  <div class="main-content">
+  <aside class="sidebar" id="sidebar">
+    <nav class="nav-menu" aria-label="Telas">
+        <a class="nav-item" href="#/visao" data-nav="visao"><span class="icon"><svg class="i" aria-hidden="true"><use href="#i-gauge"></use></svg></span><span class="label">Visão geral</span></a>
+        <a class="nav-item" href="#/registros" data-nav="registros"><span class="icon"><svg class="i" aria-hidden="true"><use href="#i-list"></use></svg></span><span class="label">Registros</span></a>
+        <a class="nav-item" href="#/registrar" data-nav="registrar"><span class="icon"><svg class="i" aria-hidden="true"><use href="#i-hash"></use></svg></span><span class="label">Registrar hash</span></a>
+        <a class="nav-item" href="#/clientes" data-nav="clientes"><span class="icon"><svg class="i" aria-hidden="true"><use href="#i-users"></use></svg></span><span class="label">Clientes</span></a>
+        <a class="nav-item" href="#/acessos" data-nav="acessos"><span class="icon"><svg class="i" aria-hidden="true"><use href="#i-history"></use></svg></span><span class="label">Acessos</span></a>
+    </nav>
+  </aside>
+  <div class="sidebar-overlay" id="sidebar-overlay" hidden></div>
+  <aside class="drawer" id="drawer"><button type="button" class="btn drawer-theme" id="drawer-theme"><svg class="i" aria-hidden="true"><use href="#i-contrast"></use></svg>Trocar tema</button></aside>
+  <main class="content-area" id="content" tabindex="-1">
+  <div class="content-inner">
+    <div id="global-msg" role="alert"></div>
+    <div class="card" id="words-banner" hidden>
+      <div class="notice tone-warn"><svg class="i" aria-hidden="true"><use href="#i-alert"></use></svg><span>Sua conta ainda não tem as 12 palavras de recuperação. Sem elas, esquecer a senha ou perder o celular só se resolve no servidor.</span></div>
+      <button type="button" class="btn btn-primary" data-new-words><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg>Gerar as 12 palavras</button>
+    </div>
+
+    <section data-view="visao" class="card-container" aria-labelledby="h-visao" hidden>
+      <div class="page-header"><h1 id="h-visao" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-gauge"></use></svg>Visão geral</h1><div class="actions"><span class="stale-tag"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>Dados antigos</span><button type="button" class="btn" id="refresh"><svg class="i" aria-hidden="true"><use href="#i-refresh"></use></svg>Atualizar</button><button type="button" class="btn btn-primary" id="verify-ledger"><svg class="i" aria-hidden="true"><use href="#i-shield"></use></svg><span>Verificar o livro agora</span></button></div></div>
+      <div id="overview-msg" role="status"></div>
+      <div class="card state" id="ledger-card" data-live></div>
+      <h2 class="section-title">Resumo operacional</h2>
+      <div class="dashboard-grid">
+        <div class="card stat-card" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-shield"></use></svg></div><div class="stat-info"><div class="kpi-label">Emissão de selos</div><div class="kpi-value" id="k-issuing">-</div><div class="kpi-sub" id="k-issuing-sub"></div></div></div><div class="card stat-card" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-archive"></use></svg></div><div class="stat-info"><div class="kpi-label">Último registro guardado fora do servidor</div><div class="kpi-value" id="k-checkpoint">-</div><div class="kpi-sub" id="k-checkpoint-sub"></div></div></div><div class="card stat-card" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-list"></use></svg></div><div class="stat-info"><div class="kpi-label">Registros no livro</div><div class="kpi-value" id="k-records">-</div><div class="kpi-sub" id="k-records-sub"></div></div></div>
+        <div class="card stat-card wide" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-link"></use></svg></div><div class="stat-info"><div class="kpi-label">Topo da cadeia (registro encadeado)</div><div class="kpi-value" id="k-head">-</div><div class="kpi-sub" id="k-head-sub"></div></div></div><div class="card stat-card" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-users"></use></svg></div><div class="stat-info"><div class="kpi-label">Clientes ativos</div><div class="kpi-value" id="k-clients">-</div><div class="kpi-sub" id="k-clients-sub"></div></div></div>
+        <div class="card stat-card wide" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg></div><div class="stat-info"><div class="kpi-label">Chave ativa</div><div class="kpi-value" id="k-key">-</div><div class="kpi-sub" id="k-key-sub"></div></div></div><div class="card stat-card" data-live><div class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-clock"></use></svg></div><div class="stat-info"><div class="kpi-label">Último dado recebido</div><div class="kpi-value" id="k-time">-</div><div class="kpi-sub" id="k-time-sub"></div></div></div>
+      </div>
+      <div class="card" id="words-card" hidden><h2>Recuperação de acesso</h2><p class="small">Você já tem as 12 palavras. Gere outras se a folha se perdeu ou foi vista por alguém: as antigas deixam de valer.</p><button type="button" class="btn" data-new-words><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg>Gerar novas palavras</button></div>
+      <p class="small dim break" id="service-info"></p>
+    </section>
+
+    <section data-view="registros" class="card-container" aria-labelledby="h-registros" hidden>
+      <div class="page-header"><h1 id="h-registros" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-list"></use></svg>Registros</h1><div class="actions"><span class="stale-tag"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>Dados antigos</span></div></div>
+      <div class="card">
+        <form id="search-form" novalidate>
+          <div class="field"><label for="protocol">Buscar por protocolo</label>
+            <div class="input-row"><input class="input" id="protocol" autocomplete="off" spellcheck="false" maxlength="64" placeholder="VG-AAAAMMDD-..."><button class="btn" type="submit"><svg class="i" aria-hidden="true"><use href="#i-search"></use></svg>Buscar</button></div></div>
+        </form>
+        <div id="search-msg" role="status"></div>
+      </div>
+      <div class="card table-wrap" data-live>
+        <h2>Selos, do mais novo ao mais antigo</h2>
+        <div id="seals-msg" role="status"></div>
+        <table class="table"><caption class="sr-only">Selos do livro</caption><thead><tr><th scope="col">Sequência</th><th scope="col">Protocolo</th><th scope="col">Horário do Guardian</th><th scope="col">Origem</th><th scope="col">Ações</th></tr></thead><tbody id="seals-body"></tbody></table>
+        <div class="actions"><button type="button" class="btn" id="newer" disabled>Mais novos</button><button type="button" class="btn" id="older" disabled>Mais antigos</button></div>
+      </div>
+      <div class="card table-wrap" data-live>
+        <h2>Histórico da versão 1</h2>
+        <div id="history-msg" role="status"></div>
+        <table class="table"><caption class="sr-only">Registros da versão 1</caption><thead><tr><th scope="col">Sequência</th><th scope="col">Protocolo</th><th scope="col">Horário</th><th scope="col">Assinatura</th><th scope="col">Ações</th></tr></thead><tbody id="history-body"></tbody></table>
+      </div>
+    </section>
+
+    <section data-view="registrar" class="card-container narrow" aria-labelledby="h-registrar" hidden>
+      <div class="page-header"><h1 id="h-registrar" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-hash"></use></svg>Registrar hash como operador</h1><div class="actions"><span class="stale-tag"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>Dados antigos</span></div></div>
+      <div class="card">
+        <div class="notice tone-info"><svg class="i" aria-hidden="true"><use href="#i-info"></use></svg><span>O arquivo nunca é enviado. O hash SHA-256 é calculado aqui, no seu navegador, e só o hash vai para o Guardian. O selo sai com origem "operador".</span></div>
+        <form id="seal-form" novalidate>
+          <div class="field"><label for="file">Calcular de um arquivo (opcional)</label><input class="input" id="file" type="file"><span class="small dim" id="file-msg" role="status"></span></div>
+          <div class="field"><label for="h-env">SHA-256 do envelope (obrigatório)</label><input class="input" id="h-env" autocomplete="off" spellcheck="false" maxlength="64" required aria-describedby="h-env-hint"><span class="small dim" id="h-env-hint">64 caracteres hexadecimais.</span></div>
+          <div class="field"><label for="h-vc">SHA-256 da credencial verificável (opcional)</label><input class="input" id="h-vc" autocomplete="off" spellcheck="false" maxlength="64"></div>
+          <div class="field"><label for="h-cert">SHA-256 do certificado (opcional)</label><input class="input" id="h-cert" autocomplete="off" spellcheck="false" maxlength="64"></div>
+          <div id="seal-msg" role="alert"></div>
+          <button class="btn btn-primary" type="submit" id="seal-submit"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg><span>Registrar</span></button>
+        </form>
+      </div>
+      <div class="card" id="seal-result" hidden></div>
+    </section>
+
+    <section data-view="clientes" class="card-container" aria-labelledby="h-clientes" hidden>
+      <div class="page-header"><h1 id="h-clientes" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-users"></use></svg>Clientes</h1><div class="actions"><span class="stale-tag"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>Dados antigos</span></div></div>
+      <div class="card narrow">
+        <h2>Cadastrar cliente</h2>
+        <form id="client-form" novalidate>
+          <div class="field"><label for="c-name">Nome</label><input class="input" id="c-name" autocomplete="off" maxlength="100" required></div>
+          <div class="field"><label for="c-did">did:key do cliente</label><input class="input" id="c-did" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="256" required placeholder="did:key:z6Mk..." aria-describedby="c-did-hint"><span class="small dim" id="c-did-hint">Chave Ed25519, começa com did:key:z6Mk.</span></div>
+          <div id="client-msg" role="alert"></div>
+          <button class="btn btn-primary" type="submit" id="client-submit"><svg class="i" aria-hidden="true"><use href="#i-plus"></use></svg><span>Cadastrar</span></button>
+        </form>
+      </div>
+      <div class="card table-wrap" data-live>
+        <h2>Credenciais</h2>
+        <div id="clients-msg" role="status"></div>
+        <table class="table"><caption class="sr-only">Clientes cadastrados</caption><thead><tr><th scope="col">Nome</th><th scope="col">did:key</th><th scope="col">Situação</th><th scope="col">Criado em</th><th scope="col">Último uso</th><th scope="col">Ações</th></tr></thead><tbody id="clients-body"></tbody></table>
+      </div>
+    </section>
+
+    <section data-view="acessos" class="card-container" aria-labelledby="h-acessos" hidden>
+      <div class="page-header"><h1 id="h-acessos" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-history"></use></svg>Acessos</h1><div class="actions"><span class="stale-tag"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>Dados antigos</span><label class="small dim" for="limit">Quantidade</label><select class="input" id="limit"><option>50</option><option>100</option><option>200</option></select></div></div>
+      <div class="card table-wrap" data-live>
+        <div id="audit-msg" role="status"></div>
+        <table class="table"><caption class="sr-only">Registro administrativo</caption><thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">Ação</th><th scope="col">Alvo</th><th scope="col">Resultado</th><th scope="col">IP</th></tr></thead><tbody id="audit-body"></tbody></table>
+      </div>
+    </section>
+    <p class="small dim">Painel 2.3.0</p>
+  </div>
+  </main>
+  </div>
+</div>
+
+<dialog id="detail" aria-labelledby="detail-title">
+  <h2 id="detail-title">Selo</h2>
+  <div id="detail-note"></div>
+  <dl class="dl" id="detail-fields"></dl>
+  <div id="detail-result" role="status"></div>
+  <div class="actions"><button type="button" class="btn" id="detail-download"><svg class="i" aria-hidden="true"><use href="#i-download"></use></svg>Baixar JSON</button><button type="button" class="btn btn-primary" id="detail-verify"><svg class="i" aria-hidden="true"><use href="#i-shield"></use></svg><span>Verificar selo</span></button><button type="button" class="btn" id="detail-close">Fechar</button></div>
+</dialog>
+
+<dialog id="revoke" aria-labelledby="revoke-title" aria-describedby="revoke-text">
+  <h2 id="revoke-title">Revogar credencial?</h2>
+  <p id="revoke-text">Vale já na próxima chamada e não pode ser desfeito.</p>
+  <p class="confirm-name" id="revoke-name"></p>
+  <p class="small dim mono break" id="revoke-id"></p>
+  <div id="revoke-msg" role="alert"></div>
+  <div class="actions"><button type="button" class="btn" id="revoke-cancel" autofocus>Cancelar</button><button type="button" class="btn btn-danger" id="revoke-ok"><svg class="i" aria-hidden="true"><use href="#i-ban"></use></svg><span>Revogar</span></button></div>
+</dialog>
+
+<dialog id="cred" aria-labelledby="cred-title" aria-describedby="cred-warn">
+  <h2 id="cred-title">Credencial criada</h2>
+  <div class="notice tone-warn" id="cred-warn"><svg class="i" aria-hidden="true"><use href="#i-alert"></use></svg><span>Ela aparece uma única vez. Copie e guarde agora em local seguro; depois de fechar não há como ver de novo.</span></div>
+  <div class="field"><label for="cred-value">Credencial</label><textarea class="input secret" id="cred-value" rows="3" readonly spellcheck="false"></textarea></div>
+  <div id="cred-msg" role="status"></div>
+  <div class="actions"><button type="button" class="btn btn-primary" id="cred-copy"><svg class="i" aria-hidden="true"><use href="#i-copy"></use></svg>Copiar</button><button type="button" class="btn" id="cred-done">Já guardei, fechar</button></div>
+</dialog>
+<dialog id="words" aria-labelledby="words-title">
+  <h2 id="words-title" tabindex="-1">As 12 palavras</h2>
+  <div id="words-msg" role="alert"></div>
+  <form id="words-ask" method="post" action="#" novalidate hidden>
+    <p>Para gerar, digite um código novo do aplicativo autenticador (não o que você acabou de usar).</p>
+    <div class="field"><label for="words-code">Código de 6 dígitos</label><input class="input" id="words-code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+    <div class="actions"><button type="button" class="btn" id="words-cancel"><svg class="i" aria-hidden="true"><use href="#i-arrow-left"></use></svg>Voltar</button><button type="submit" class="btn btn-primary" id="words-generate"><svg class="i" aria-hidden="true"><use href="#i-key"></use></svg><span>Gerar</span></button></div>
+  </form>
+  <form id="words-show" method="post" action="#" novalidate hidden>
+    <div class="notice tone-warn"><svg class="i" aria-hidden="true"><use href="#i-alert"></use></svg><span>Aparecem uma única vez. Baixe o PDF e imprima, ou anote no papel. Não fotografe nem guarde no computador.</span></div>
+    <ol class="words" id="words-list" translate="no"></ol>
+    <p><button type="button" class="btn" id="words-pdf"><svg class="i" aria-hidden="true"><use href="#i-download"></use></svg>Baixar PDF</button></p>
+    <p>Para confirmar que guardou, digite:</p>
+    <div class="check-words">
+      <div class="field"><label for="check-0" id="check-label-0">Palavra</label><input class="input" id="check-0" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="12"></div>
+      <div class="field"><label for="check-1" id="check-label-1">Palavra</label><input class="input" id="check-1" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="12"></div>
+      <div class="field"><label for="check-2" id="check-label-2">Palavra</label><input class="input" id="check-2" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="12"></div>
+    </div>
+    <div class="actions"><button type="button" class="btn" id="words-discard" hidden>Descartar e manter como estava</button><button type="submit" class="btn btn-primary" id="words-confirm"><svg class="i" aria-hidden="true"><use href="#i-check"></use></svg><span>Guardei, continuar</span></button></div>
+  </form>
+</dialog>
+</body>
+</html>

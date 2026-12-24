@@ -38,8 +38,8 @@ compartilhado/
 │  ├─ telas.html  confirmação, recuperação (12 palavras ou código), PIN
 │  └─ folha.html  folha deslizante e aviso (toast)
 └─ tests/      testes que valem para os 3 apps, helpers.js e fixtures/ (vetores oficiais)
-stk-carteira/      src/ (pagina.html + app.js: identidades, credenciais, crachás, pedidos, apresentação; cofre.js: cofre de anotações) · tests/
-                   (pagina.html de cada app traz a tela das 12 palavras, com o botão do PDF)
+stk-carteira/      src/ (index.html + program.js, com domain, application, infrastructure e presentation: identidades, credenciais, crachás, pedidos, apresentação; cofre.js: cofre de anotações) · tests/
+                   (index.html de cada app traz a tela das 12 palavras, com o botão do PDF)
 stk-governanca/    src/ (aprovar identidade e emissão, verificar, governança) · tests/
 stk-servicos/      src/ (aprovação de emissão, apps e funcionalidades, cartões, crachás, portaria, serviço) · tests/
 compartilhado/scripts/build.js  monta um HTML por app na raiz (@inclui), versão, hash da CSP, cache do sw.js

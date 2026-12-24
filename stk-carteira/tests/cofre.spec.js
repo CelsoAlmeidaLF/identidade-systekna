@@ -85,7 +85,7 @@ test('editar e apagar (com confirmação)', async () => {
 test('itens de outros tipos (da 0.26 e 0.27) ficam guardados, mas não aparecem', async () => {
   await page.evaluate(async () => {
     const ts = Date.now();
-    await saveItem({ type: 'cofre', kind: 'senha', titulo: 'Senha antiga', campos: { senha: 'x' }, created: ts, updated: ts });
+    await ApresentadorPrincipalCarteira.SalvarItem({ type: 'cofre', kind: 'senha', titulo: 'Senha antiga', campos: { senha: 'x' }, created: ts, updated: ts });
     renderCofre();
   });
   await expect(page.locator('#cfL [data-cf]')).toHaveCount(2);
