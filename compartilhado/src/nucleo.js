@@ -1,4 +1,10 @@
 'use strict';
+/* ================= Pinning da Governança Oficial Systekna ================= */
+// Em produção, defina aqui o did:key raiz oficial da stk-governanca (ex.: 'did:key:z6Mk...').
+// Quando preenchido, apenas esta Governança e serviços assinados por ela são aceitos como oficiais.
+const SYSTEKNA_GOV_DID_OFICIAL = '';
+const isGovernancaOficial = (did) => Boolean(SYSTEKNA_GOV_DID_OFICIAL) && did === SYSTEKNA_GOV_DID_OFICIAL;
+const exigirGovernancaOficial = (did) => !SYSTEKNA_GOV_DID_OFICIAL || did === SYSTEKNA_GOV_DID_OFICIAL;
 /* ================= ícones ================= */
 const P={
  shield:'<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',

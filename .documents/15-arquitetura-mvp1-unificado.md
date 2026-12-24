@@ -16,15 +16,25 @@
 
 ---
 
-## 2. Fluxo Zero-Knowledge Integrado
+## 2. Hierarquia de Confiança em 2 Camadas (Aprovada)
 
 ```mermaid
-flowchart LR
-    G["stk-governanca<br/>(Exclusivo Systekna)"] -->|Homologa Apps & DIDs| S["stk-servicos<br/>(Apps Systekna)"]
-    S -->|Emite Crachás cv:key| C["stk-carteira<br/>(Clientes / Usuários)"]
-    C -->|Apresentação assinada Ed25519| S
-    S -.->|Opcional: POST /seals<br/>Apenas hashes + nonce| N["stk-guardian<br/>(API .NET + Ledger)"]
-    G -.->|Auditoria: GET /ledger/latest| N
+flowchart TD
+    subgraph L1["Camada Superior — Raiz & Cartório (Exclusivo Systekna)"]
+        G["stk-governanca<br/>Chave Raiz (Hardware Binding: YubiKey, Passkey ou ESP32)"]
+        N["stk-guardian<br/>Notário 24/7 (VPS KeyStore/DPAPI + Ledger Append-Only)"]
+        G -->|"Autoriza & Audita"| N
+    end
+
+    subgraph L2["Camada Operacional — Dia a Dia (Zero Atrito)"]
+        S["stk-servicos<br/>Apps Systekna (ZION, FINANC, Fitness...)"]
+        C["stk-carteira<br/>Clientes & Usuários (BIP-39 + PIN/Biometria)"]
+        S <-->|"Crachás cv:key, QR Code, .envc, smsg1."| C
+    end
+
+    G -->|"Credencia & Revoga Apps"| S
+    S -.->|"Carimba hashes críticos"| N
+    C -.->|"Carimba/verifica selos .envc"| N
 ```
 
 ---

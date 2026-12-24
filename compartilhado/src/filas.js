@@ -58,12 +58,23 @@ async function publicarDiretorio(tipo,name,extra={}){
   await fsGravar('diretorio',ses.did,{tipo,jwt,atualizado:Date.now()});
 }
 // Só entra o que a própria chave do DID assinou: um registro trocado no banco não passa.
+// Quando SYSTEKNA_GOV_DID_OFICIAL estiver fixado, só aceita a Governança oficial e serviços assinados por ela.
 async function lerDiretorio(tipo){
   const out=[];
   for(const d of await fsOnde('diretorio','tipo',tipo)){
     try{
       const r=await verifyJWT(d.jwt,'diretorio+jwt'),p=r.payload;
-      if(r.ok&&r.did===d.id&&p.tipo===tipo&&p.ativo!==false&&typeof p.x==='string'){parseXKey(p.x);out.push({did:r.did,name:String(p.name||''),x:p.x,iat:+p.iat||0,payload:p})}
+      if(r.ok&&r.did===d.id&&p.tipo===tipo&&p.ativo!==false&&typeof p.x==='string'){
+        if(tipo==='governanca'&&!exigirGovernancaOficial(r.did))continue;
+        if(tipo==='servico'&&SYSTEKNA_GOV_DID_OFICIAL){
+          const aprov=p.aprovacao||p.cartao;
+          if(!aprov||typeof aprov!=='string')continue;
+          const v=await verifyJWT(aprov).catch(()=>null);
+          if(!v||!v.ok||!isGovernancaOficial(v.did))continue;
+        }
+        parseXKey(p.x);
+        out.push({did:r.did,name:String(p.name||''),x:p.x,iat:+p.iat||0,oficial:isGovernancaOficial(r.did),payload:p});
+      }
     }catch{}
   }
   // A publicada mais recentemente vem primeiro (é a escolha padrão).
