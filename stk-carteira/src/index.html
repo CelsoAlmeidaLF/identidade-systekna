@@ -145,6 +145,17 @@
         <button class="btn ghost" id="qrScanBtn">Ler QR Code com a câmera</button>
         <video id="qrVideo" hidden playsinline style="width:100%;border-radius:10px;margin-top:10px"></video>
         <pre class="mono" id="qrOut" hidden style="margin-top:10px;font-size:12px;white-space:pre-wrap"></pre>
+
+        <div class="sec-h" style="margin-top:16px">KYC Zero-Knowledge (Commitment SHA-256)</div>
+        <label class="f" style="margin-top:0"><span>Nome Completo (não é salvo)</span><input id="kycNome" autocomplete="off" placeholder="Nome completo"></label>
+        <label class="f"><span>CPF (11 dígitos — não é salvo)</span><input id="kycCpf" autocomplete="off" placeholder="000.000.000-00"></label>
+        <button class="btn ghost" id="kycGenBtn">Gerar Prova KYC Zero-Knowledge</button>
+        <pre class="mono" id="kycOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+
+        <div class="sec-h" style="margin-top:16px">Assinar Arquivo Binário (PDF, PNG, DOCX)</div>
+        <label class="f" style="margin-top:0"><span>Selecionar arquivo</span><input id="fsigFile" type="file"></label>
+        <button class="btn ghost" id="fsigBtn">Assinar arquivo com Ed25519</button>
+        <pre class="mono" id="fsigOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
       </div>
     </section>
 
@@ -170,6 +181,8 @@
 <!-- @inclui ../../compartilhado/src/architecture/SdJwtCodec.js -->
 <!-- @inclui ../../compartilhado/src/architecture/PairwiseDidCodec.js -->
 <!-- @inclui ../../compartilhado/src/architecture/QrScannerAdapter.js -->
+<!-- @inclui ../../compartilhado/src/architecture/CanonicalJsonCodec.js -->
+<!-- @inclui ../../compartilhado/src/architecture/KycZkProofCodec.js -->
 <!-- @inclui domain/IdentidadePerfil.js -->
 <!-- @inclui domain/CredencialPolicy.js -->
 <!-- @inclui application/CarteiraUseCases.js -->
@@ -177,6 +190,7 @@
 <!-- @inclui application/ServicoIdentidadesCarteira.js -->
 <!-- @inclui application/CasoUsoSincronizarFilas.js -->
 <!-- @inclui application/EnvelopeEnvcUseCase.js -->
+<!-- @inclui application/FileSignatureUseCase.js -->
 <!-- @inclui infrastructure/CarteiraContainer.js -->
 <!-- @inclui cofre.js -->
 <!-- @inclui presentation/RenderizadorCartoesCarteira.js -->

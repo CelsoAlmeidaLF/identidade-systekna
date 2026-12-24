@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-auRJK+ZS9TdJn+zlE2IU9yR9YOi9YwKJXMbO/skWwGg='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cjd5NXWmW/J3/yvmRcKm7SkERWiPZdbQgf3nG808cRk='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="carteira.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.6.0</p>
+<p class="ver boot" aria-hidden="true">Versão 1.7.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.6.0</p>
+    <p class="ver">Versão 1.7.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.6.0</p>
+    <p class="ver">Versão 1.7.0</p>
   </div>
 </section>
 
@@ -540,6 +540,17 @@ body[data-screen="sApp"] .dock{display:grid}
         <button class="btn ghost" id="qrScanBtn">Ler QR Code com a câmera</button>
         <video id="qrVideo" hidden playsinline style="width:100%;border-radius:10px;margin-top:10px"></video>
         <pre class="mono" id="qrOut" hidden style="margin-top:10px;font-size:12px;white-space:pre-wrap"></pre>
+
+        <div class="sec-h" style="margin-top:16px">KYC Zero-Knowledge (Commitment SHA-256)</div>
+        <label class="f" style="margin-top:0"><span>Nome Completo (não é salvo)</span><input id="kycNome" autocomplete="off" placeholder="Nome completo"></label>
+        <label class="f"><span>CPF (11 dígitos — não é salvo)</span><input id="kycCpf" autocomplete="off" placeholder="000.000.000-00"></label>
+        <button class="btn ghost" id="kycGenBtn">Gerar Prova KYC Zero-Knowledge</button>
+        <pre class="mono" id="kycOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
+
+        <div class="sec-h" style="margin-top:16px">Assinar Arquivo Binário (PDF, PNG, DOCX)</div>
+        <label class="f" style="margin-top:0"><span>Selecionar arquivo</span><input id="fsigFile" type="file"></label>
+        <button class="btn ghost" id="fsigBtn">Assinar arquivo com Ed25519</button>
+        <pre class="mono" id="fsigOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
       </div>
     </section>
 
@@ -629,7 +640,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.6.0';
+const APP_VERSION='1.7.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -2003,6 +2014,30 @@ class GuardianNotaryAdapter {
       headers: this._headers(false)
     });
   }
+
+  async ConsultarCheckpoint() {
+    try {
+      return await this._requisitar('/api/v1/guardian/ledger/checkpoint', {
+        method: 'GET',
+        headers: this._headers(false)
+      });
+    } catch {
+      const ultimo = await this.ConsultarUltimoLedger();
+      return {
+        schema: 'stk.guardian.checkpoint.v1',
+        exportedAt: new Date().toISOString(),
+        ledger: ultimo
+      };
+    }
+  }
+
+  async ExportarAncoraPublica() {
+    const checkpoint = await this.ConsultarCheckpoint();
+    const anchorSha256 = typeof CanonicalJsonCodec !== 'undefined'
+      ? await CanonicalJsonCodec.HashCanonicSha256(checkpoint)
+      : null;
+    return { schema: 'stk.public.anchor.v1', anchorSha256, checkpoint };
+  }
 }
 /* ================= compartilhado :: Camada de Infraestrutura :: SdJwtCodec (IETF SD-JWT) ================= */
 
@@ -2231,6 +2266,99 @@ class QrScannerAdapter {
       };
       requestAnimationFrame(tick);
     });
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: CanonicalJsonCodec (JCS) ================= */
+
+/**
+ * Serialização JSON Canônica determinística (alinhada à RFC 8785 / JCS) e parser estrito.
+ * Garante que o mesmo objeto produza sempre o mesmo hash SHA-256 e bloqueia prototype pollution.
+ */
+class CanonicalJsonCodec {
+  static _chavesProibidas = new Set(['__proto__', 'constructor', 'prototype']);
+
+  static Canonicalizar(valor) {
+    if (valor === null || typeof valor !== 'object') {
+      return JSON.stringify(valor);
+    }
+    if (Array.isArray(valor)) {
+      return '[' + valor.map((v) => CanonicalJsonCodec.Canonicalizar(v)).join(',') + ']';
+    }
+    const chaves = Object.keys(valor).sort();
+    const partes = [];
+    for (const k of chaves) {
+      if (CanonicalJsonCodec._chavesProibidas.has(k)) {
+        throw new Error(`Chave JSON proibida detectada: ${k}`);
+      }
+      if (valor[k] === undefined) continue;
+      partes.push(JSON.stringify(k) + ':' + CanonicalJsonCodec.Canonicalizar(valor[k]));
+    }
+    return '{' + partes.join(',') + '}';
+  }
+
+  static ParseEstrito(texto) {
+    const obj = JSON.parse(texto, (chave, val) => {
+      if (CanonicalJsonCodec._chavesProibidas.has(chave)) {
+        throw new Error(`Chave JSON proibida detectada: ${chave}`);
+      }
+      return val;
+    });
+    return obj;
+  }
+
+  static async HashCanonicSha256(valor) {
+    const canonico = CanonicalJsonCodec.Canonicalizar(valor);
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonico));
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: KycZkProofCodec ================= */
+
+/**
+ * Gera e verifica provas de KYC Zero-Knowledge via commitment hash SHA-256(nome:cpf:did).
+ * Nenhum dado pessoal (nome ou CPF) é armazenado ou transmitido em claro na prova.
+ */
+class KycZkProofCodec {
+  static _normalizarNome(nome) {
+    return String(nome || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  static _normalizarCpf(cpf) {
+    const digitos = String(cpf || '').replace(/\D+/g, '');
+    if (digitos.length !== 11) {
+      throw new Error('CPF inválido: informe exatamente 11 dígitos.');
+    }
+    return digitos;
+  }
+
+  static async GerarProva({ nome, cpf, did }) {
+    const n = KycZkProofCodec._normalizarNome(nome);
+    const c = KycZkProofCodec._normalizarCpf(cpf);
+    if (!n) throw new Error('Informe o nome completo para gerar o commitment KYC.');
+    if (!did) throw new Error('DID do titular obrigatório.');
+
+    const entrada = new TextEncoder().encode(`${n}:${c}:${did}`);
+    try {
+      const hashBuf = await crypto.subtle.digest('SHA-256', entrada);
+      const commitmentSha256 = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      return {
+        schema: 'stk.kyc.zk.v1',
+        did,
+        commitmentSha256,
+        createdAt: new Date().toISOString()
+      };
+    } finally {
+      entrada.fill(0);
+    }
+  }
+
+  static async VerificarProva(prova, { nome, cpf, did }) {
+    const esperada = await KycZkProofCodec.GerarProva({ nome, cpf, did: did || prova?.did });
+    return Boolean(prova && prova.commitmentSha256 === esperada.commitmentSha256);
   }
 }
 /* ================= stk-carteira :: Camada de Domínio :: Entidades e Value Objects ================= */
@@ -3169,6 +3297,54 @@ class EnvelopeEnvcUseCase {
       content: payload.content || '',
       guardianSeal: env.guardianSeal || null
     };
+  }
+}
+/* ================= stk-carteira :: Camada de Aplicação :: FileSignatureUseCase ================= */
+
+/**
+ * Assinatura e verificação criptográfica de arquivos binários arbitrários (PDF, PNG, DOCX, etc.)
+ * via SHA-256 + JSON Canônico + Ed25519 (sem enviar o arquivo a nenhum servidor).
+ */
+class FileSignatureUseCase {
+  async HashArquivo(arrayBuffer) {
+    const buf = await crypto.subtle.digest('SHA-256', arrayBuffer);
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async AssinarArquivo(file) {
+    if (!ses || !ses.ed || !ses.did) throw new Error('Desbloqueie a carteira antes de assinar um arquivo.');
+    if (!file) throw new Error('Selecione um arquivo para assinar.');
+    const buffer = await file.arrayBuffer();
+    const fileSha256 = await this.HashArquivo(buffer);
+    const payload = {
+      schema: 'stk.filesig.v1',
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: file.type || 'application/octet-stream',
+      fileSha256,
+      issuerDid: ses.did,
+      signedAt: new Date().toISOString()
+    };
+    const jwt = await signJwt(
+      { alg: 'EdDSA', typ: 'stk.filesig+jwt', kid: ses.did },
+      payload,
+      ses.ed.privateKey
+    );
+    return { ...payload, jwt };
+  }
+
+  async VerificarArquivo(file, reciboJson) {
+    if (!file) throw new Error('Selecione o arquivo original para conferir.');
+    const recibo = CanonicalJsonCodec.ParseEstrito(reciboJson);
+    if (!recibo || !recibo.jwt) throw new Error('Recibo de assinatura inválido.');
+    const verificado = await verifyJwt(recibo.jwt, 'stk.filesig+jwt');
+    const hashAtual = await this.HashArquivo(await file.arrayBuffer());
+    if (hashAtual !== verificado.payload?.fileSha256) {
+      throw new Error('Arquivo adulterado: o hash SHA-256 não confere com a assinatura.');
+    }
+    return { valido: true, ...verificado.payload, verifiedDid: verificado.did };
   }
 }
 /* ================= stk-carteira :: Camada de Infraestrutura :: Composition Root (Factory Pattern) ================= */
@@ -4558,6 +4734,8 @@ class PrivacidadeSsiViewModel {
     if ($('#pwRotBtn')) $('#pwRotBtn').onclick = () => this._derivarPairwise(true);
     if ($('#sdGenBtn')) $('#sdGenBtn').onclick = () => this._gerarSdJwt();
     if ($('#qrScanBtn')) $('#qrScanBtn').onclick = () => this._escanearQr();
+    if ($('#kycGenBtn')) $('#kycGenBtn').onclick = () => this._gerarKycZk();
+    if ($('#fsigBtn')) $('#fsigBtn').onclick = () => this._assinarArquivo();
   }
 
   async _derivarPairwise(rotacionar = false) {
@@ -4626,6 +4804,42 @@ class PrivacidadeSsiViewModel {
     } catch (erro) {
       video.hidden = true;
       toast(erro.message || 'Não foi possível ler o QR Code', true);
+    }
+  }
+
+  async _gerarKycZk() {
+    const out = $('#kycOut');
+    if (!out) return;
+    try {
+      if (!ses || !ses.did) throw new Error('Desbloqueie a carteira primeiro.');
+      const prova = await KycZkProofCodec.GerarProva({
+        nome: $('#kycNome')?.value || '',
+        cpf: $('#kycCpf')?.value || '',
+        did: ses.did
+      });
+      if ($('#kycNome')) $('#kycNome').value = '';
+      if ($('#kycCpf')) $('#kycCpf').value = '';
+      out.hidden = false;
+      out.textContent = CanonicalJsonCodec.Canonicalizar(prova);
+      toast('Prova KYC Zero-Knowledge gerada (PII limpo da tela)');
+    } catch (erro) {
+      toast(erro.message || 'Erro ao gerar prova KYC ZK', true);
+    }
+  }
+
+  async _assinarArquivo() {
+    const out = $('#fsigOut');
+    const input = $('#fsigFile');
+    if (!out || !input) return;
+    try {
+      const f = input.files && input.files[0];
+      const uc = new FileSignatureUseCase();
+      const recibo = await uc.AssinarArquivo(f);
+      out.hidden = false;
+      out.textContent = JSON.stringify(recibo, null, 2);
+      toast(`Arquivo ${recibo.fileName} assinado com Ed25519`);
+    } catch (erro) {
+      toast(erro.message || 'Erro ao assinar arquivo', true);
     }
   }
 }

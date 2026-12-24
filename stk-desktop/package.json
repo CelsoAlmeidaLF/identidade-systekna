@@ -1,6 +1,6 @@
 {
   "name": "stk-carteira-desktop",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Shell Desktop Electron para a Carteira de Identidade Soberana Systekna",
   "main": "main.js",

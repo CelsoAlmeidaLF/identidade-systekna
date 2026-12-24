@@ -69,4 +69,28 @@ class GuardianNotaryAdapter {
       headers: this._headers(false)
     });
   }
+
+  async ConsultarCheckpoint() {
+    try {
+      return await this._requisitar('/api/v1/guardian/ledger/checkpoint', {
+        method: 'GET',
+        headers: this._headers(false)
+      });
+    } catch {
+      const ultimo = await this.ConsultarUltimoLedger();
+      return {
+        schema: 'stk.guardian.checkpoint.v1',
+        exportedAt: new Date().toISOString(),
+        ledger: ultimo
+      };
+    }
+  }
+
+  async ExportarAncoraPublica() {
+    const checkpoint = await this.ConsultarCheckpoint();
+    const anchorSha256 = typeof CanonicalJsonCodec !== 'undefined'
+      ? await CanonicalJsonCodec.HashCanonicSha256(checkpoint)
+      : null;
+    return { schema: 'stk.public.anchor.v1', anchorSha256, checkpoint };
+  }
 }
