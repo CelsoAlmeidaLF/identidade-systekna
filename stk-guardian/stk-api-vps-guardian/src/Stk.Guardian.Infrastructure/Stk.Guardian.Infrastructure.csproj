@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Stk.Guardian.Application/Stk.Guardian.Application.csproj" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <EmbeddedResource Include="MySql/schema.sql" LogicalName="Stk.Guardian.MySql.schema.sql" />
+  </ItemGroup>
+</Project>

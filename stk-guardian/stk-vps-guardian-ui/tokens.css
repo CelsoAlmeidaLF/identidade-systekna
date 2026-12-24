@@ -1,0 +1,50 @@
+/* Tokens originais da STK Wallet SSI (versão Electron wallet-ssi-h, iguais ao :root de src/styles.css da 1.0.0),
+   copiados sem alterar valores.
+   Derivados de contraste ficam em styles.css; o tema escuro opcional fica em theme-dark.css.
+   Fontes Inter e Outfit locais (@fontsource-variable, licenças OFL em fonts/). */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/inter-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/inter-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/outfit-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Outfit'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/outfit-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+
+:root {
+    color-scheme:light;
+    --bg: #f1f5f9;
+    --surface: rgba(255, 255, 255, .92);
+    --surface-solid: #ffffff;
+    --surface-muted: #f8fafc;
+    --surface-strong: #f1f5f9;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-soft: #64748b;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --primary: #168a5b;
+    --primary-strong: #0b613e;
+    --primary-soft: #e6f6f0;
+    --primary-ring: rgba(22, 138, 91, .22);
+    --primary-gradient: linear-gradient(135deg, #168a5b 0%, #0d6b46 100%);
+    --sidebar-bg: #ffffff;
+    --sidebar-border: #e2e8f0;
+    --nav-hover: #f1f5f9;
+    --nav-active-bg: linear-gradient(135deg, #168a5b 0%, #0d6b46 100%);
+    --nav-active-text: #ffffff;
+    --accent: #2563eb;
+    --warning: #d97706;
+    --warning-soft: #fffbeb;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --info: #0284c7;
+    --shadow-sm: 0 1px 3px rgba(15, 23, 42, .06);
+    --shadow-md: 0 6px 20px -4px rgba(15, 23, 42, .08);
+    --shadow-lg: 0 16px 36px -6px rgba(15, 23, 42, .12);
+    --glass-shadow: 0 8px 30px 0 rgba(15, 23, 42, .05);
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+    --header-h: 68px;
+    --sidebar-w: 260px;
+    --content-max: 1380px;
+    --transition: .2s cubic-bezier(.4, 0, .2, 1);
+}

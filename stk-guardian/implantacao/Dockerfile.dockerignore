@@ -1,0 +1,14 @@
+# Lista de permissao: dados, chaves, segredos e testes nunca entram no contexto da imagem.
+**
+!stk-api-vps-guardian/Directory.Build.props
+!stk-api-vps-guardian/src/**
+!stk-vps-guardian-ui/**
+**/bin
+**/obj
+**/App_Data
+**/.*
+**/node_modules
+**/test
+**/tests
+**/*.pem
+**/*.key

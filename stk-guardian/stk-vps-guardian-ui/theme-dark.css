@@ -1,0 +1,28 @@
+/* Tema escuro, opcional (botão de tema). Não faz parte dos tokens originais:
+   é derivado do mesmo verde #168a5b sobre o ardósia escuro que a Wallet já usa (#0f172a, #1e293b). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: color-mix(in srgb, #168a5b 5%, #0b1120);
+  --surface: color-mix(in srgb, #168a5b 6%, #111a2c);
+  --surface-solid: color-mix(in srgb, #168a5b 6%, #111a2c);
+  --surface-muted: color-mix(in srgb, #168a5b 8%, #172136);
+  --surface-strong: color-mix(in srgb, #168a5b 10%, #1e293b);
+  --text: #f1f5f9;
+  --text-muted: #cbd5e1;
+  --text-soft: #94a3b8;
+  --border: #293548;
+  --border-strong: #3b495f;
+  --primary-strong: color-mix(in srgb, #168a5b 45%, #ffffff);
+  --primary-soft: color-mix(in srgb, #168a5b 24%, #111a2c);
+  --primary-ring: rgba(22, 138, 91, .45);
+  --sidebar-bg: color-mix(in srgb, #168a5b 6%, #111a2c);
+  --sidebar-border: #293548;
+  --nav-hover: color-mix(in srgb, #168a5b 14%, #172136);
+  --warning-soft: color-mix(in srgb, #d97706 16%, #111a2c);
+  --danger-soft: color-mix(in srgb, #dc2626 16%, #111a2c);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, .35);
+  --shadow-md: 0 6px 20px -4px rgba(0, 0, 0, .45);
+  --shadow-lg: 0 16px 36px -6px rgba(0, 0, 0, .6);
+  --danger-text: color-mix(in srgb, #dc2626 45%, #ffffff);
+  --focus: color-mix(in srgb, #168a5b 55%, #ffffff);
+}

@@ -5,3 +5,8 @@ blob-report/
 .playwright/
 *.bak
 .lixeira/
+**/bin/
+**/obj/
+**/__pycache__/
+stk-guardian/**/*.pem
+stk-guardian/**/App_Data/*.jsonl
