@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tix9WS+rrPpb/AeWdS8TDMVDMUvDRsQiDtHmvvxJFuI='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xAGiAry2pPiX5fNJgHrHpmqQEQzU1zABWZS/nMHn3e0='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="governanca.webmanifest">
@@ -533,10 +533,41 @@ body[data-screen="sApp"] .dock{display:grid}
       <div id="commonSet"></div>
     </section>
 
+    <section class="view" id="vCartorio">
+      <h2>Cartório (VPS Guardian)</h2>
+      <p class="sub">Auditoria notarial Zero-Knowledge. O motor 24/7 na VPS assina apenas hashes e mantém o ledger imutável.</p>
+      <div class="glass flat card">
+        <p class="hint" id="grStatus" style="margin:0">Modo Offline — configure a URL da VPS Guardian abaixo para auditar o cartório.</p>
+        <div id="grMeta" hidden style="margin-top:12px">
+          <div class="kr"><div class="h"><small>DID do Guardião</small></div><div class="v mono" id="grDid">—</div></div>
+          <div class="kr"><div class="h"><small>Algoritmo Notarial</small></div><div class="v mono" id="grAlg">—</div></div>
+        </div>
+        <div id="grLedger" hidden style="margin-top:12px">
+          <div class="kr"><div class="h"><small>Altura do Ledger</small></div><div class="v mono" id="grHeight">—</div></div>
+          <div class="kr"><div class="h"><small>Último Protocolo</small></div><div class="v mono" id="grLastProto">—</div></div>
+          <div class="kr"><div class="h"><small>Head Hash</small></div><div class="v mono" id="grHead">—</div></div>
+        </div>
+        <button class="btn ghost mt" id="grSync">Atualizar Cartório</button>
+      </div>
+
+      <div class="sec-h">Inspetor de Selos</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>Protocolo do Selo</span><div class="inrow"><input id="grSealId" class="mono" placeholder="VG-20261224-XXXXXXXX" autocomplete="off"><button class="mini" id="grSealGo">Consultar</button></div></label>
+        <pre class="mono" id="grSealOut" hidden style="margin-top:12px;overflow:auto;font-size:12px"></pre>
+      </div>
+
+      <div class="sec-h">Conexão com a VPS (salva cifrada no cofre)</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>URL da API Guardian</span><input id="grUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
+        <label class="f"><span>API Key (X-STK-API-Key)</span><div class="inrow"><input id="grKey" type="password" class="mono" placeholder="Chave de 32+ caracteres" autocomplete="off"><button class="mini sm" id="grKeyToggle" type="button" aria-label="Alternar visibilidade da API Key"><svg id="grEyeOpen" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg id="grEyeOff" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div></label>
+        <button class="btn" id="grSave">Salvar conexão</button>
+      </div>
+    </section>
+
   </div>
 </section>
 
-<nav class="dock glass" aria-label="Navegação" style="--n:4"><button data-v="vPanel" aria-current="true"><span data-ic="home"></span>Painel</button><button data-v="vIssue" aria-current="false"><span data-ic="stamp"></span>Fila</button><button data-v="vVerify" aria-current="false"><span data-ic="scan"></span>Verificar</button><button data-v="vGov" aria-current="false"><span data-ic="gov"></span>Governança</button></nav>
+<nav class="dock glass" aria-label="Navegação" style="--n:5"><button data-v="vPanel" aria-current="true"><span data-ic="home"></span>Painel</button><button data-v="vIssue" aria-current="false"><span data-ic="stamp"></span>Fila</button><button data-v="vVerify" aria-current="false"><span data-ic="scan"></span>Verificar</button><button data-v="vCartorio" aria-current="false"><span data-ic="shield"></span>Cartório</button><button data-v="vGov" aria-current="false"><span data-ic="gov"></span>Governança</button></nav>
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div>
@@ -2073,6 +2104,78 @@ class FirestoreFilaAdapter extends IFilaTransporte {
   iniciar(callbackSincronizacao) { iniciarFilas(callbackSincronizacao); }
   parar() { pararFilas(); }
 }
+/* ================= compartilhado :: Camada de Infraestrutura :: GuardianNotaryAdapter ================= */
+
+/**
+ * Adaptador opcional para notarização remota Zero-Knowledge via Systekna VPS Guardian.
+ * Envia apenas hashes SHA-256, DID e nonce; nunca transmite chaves privadas nem dados abertos.
+ */
+class GuardianNotaryAdapter {
+  constructor({ baseUrl = '', apiKey = '' } = {}) {
+    this._baseUrl = (baseUrl || '').replace(/\/+$/, '');
+    this._apiKey = apiKey || '';
+  }
+
+  EstaAtivo() {
+    return Boolean(this._baseUrl);
+  }
+
+  _headers(comJson = false) {
+    const h = { Accept: 'application/json' };
+    if (comJson) h['Content-Type'] = 'application/json';
+    if (this._apiKey) h['X-STK-API-Key'] = this._apiKey;
+    return h;
+  }
+
+  async _requisitar(caminho, opcoes = {}) {
+    if (!this.EstaAtivo()) {
+      throw new Error('Guardian remoto não configurado (modo offline ativo).');
+    }
+    const resp = await fetch(`${this._baseUrl}${caminho}`, opcoes);
+    const dados = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(dados.error || `Falha no Guardian (HTTP ${resp.status}).`);
+    }
+    return dados;
+  }
+
+  async ObterMetadados() {
+    return this._requisitar('/api/v1/guardian/metadata', {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+
+  async SelarHash({ envelopeSha256, clientDid, vcSha256 = '', certificateSha256 = '', nonce }) {
+    const payload = {
+      schema: 'stk.vps-guardian.seal-request.v1',
+      envelopeSha256,
+      clientDid,
+      vcSha256,
+      certificateSha256,
+      nonce
+    };
+    return this._requisitar('/api/v1/guardian/seals', {
+      method: 'POST',
+      headers: this._headers(true),
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async ConsultarSelo(protocolId) {
+    return this._requisitar(`/api/v1/guardian/seals/${encodeURIComponent(protocolId)}`, {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+
+  async ConsultarUltimoLedger() {
+    return this._requisitar('/api/v1/guardian/ledger/latest', {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+}
 /* ================= stk-governanca :: Camada de Domínio :: Entidades e Políticas ================= */
 
 /**
@@ -2350,6 +2453,63 @@ class VerificarApresentacaoGovernancaUseCase {
     return { checks, ch, q, holder: vp.did, chOk };
   }
 }
+/* ================= stk-governanca :: Camada de Aplicação :: ConsultarGuardianUseCase ================= */
+
+/**
+ * Caso de uso para configurar e consultar o Cartório Remoto (Systekna VPS Guardian).
+ * Mantém a configuração cifrada no cofre local (IndexedDB) e opera em modo offline caso não configurado.
+ */
+class ConsultarGuardianUseCase {
+  constructor(repositorioCofre) {
+    this._repo = repositorioCofre;
+    this._chave = 'guardianCfg';
+  }
+
+  async CarregarConfig() {
+    try {
+      const cfg = await this._repo.Carregar(this._chave);
+      if (cfg && typeof cfg === 'object') {
+        return { baseUrl: cfg.baseUrl || '', apiKey: cfg.apiKey || '' };
+      }
+    } catch (_) {}
+    return { baseUrl: '', apiKey: '' };
+  }
+
+  async SalvarConfig({ baseUrl, apiKey }) {
+    const limpa = {
+      baseUrl: (baseUrl || '').trim().replace(/\/+$/, ''),
+      apiKey: (apiKey || '').trim()
+    };
+    if (limpa.baseUrl && !/^https?:\/\/.+/.test(limpa.baseUrl)) {
+      throw new Error('Informe uma URL válida começando com http:// ou https://.');
+    }
+    await this._repo.Salvar(this._chave, limpa);
+    return limpa;
+  }
+
+  _criarAdapter(cfg) {
+    return new GuardianNotaryAdapter(cfg);
+  }
+
+  async ConsultarEstado(cfg) {
+    const adapter = this._criarAdapter(cfg);
+    if (!adapter.EstaAtivo()) {
+      return { ativo: false };
+    }
+    const [metadados, ledger] = await Promise.all([
+      adapter.ObterMetadados(),
+      adapter.ConsultarUltimoLedger().catch(() => null)
+    ]);
+    return { ativo: true, metadados, ledger };
+  }
+
+  async ConsultarSelo(cfg, protocolId) {
+    const id = (protocolId || '').trim();
+    if (!id) throw new Error('Informe o código do protocolo (ex.: VG-20261224-XXXXXXXX).');
+    const adapter = this._criarAdapter(cfg);
+    return adapter.ConsultarSelo(id);
+  }
+}
 /* ================= stk-governanca :: Camada de Infraestrutura :: Composition Root (Factory Pattern) ================= */
 
 /**
@@ -2370,6 +2530,7 @@ class ContainerGovernanca {
     const conferirPedido = new ConferirPedidoGovernancaUseCase(eventBus);
     const emitirCredencial = new EmitirCredencialGovernancaUseCase(eventBus);
     const verificarApresentacao = new VerificarApresentacaoGovernancaUseCase();
+    const consultarGuardian = new ConsultarGuardianUseCase(repositorioCofre);
 
     return Object.freeze({
       Criptografia: adaptadorCriptografia,
@@ -2381,6 +2542,7 @@ class ContainerGovernanca {
       ConferirPedido: conferirPedido,
       EmitirCredencial: emitirCredencial,
       VerificarApresentacao: verificarApresentacao,
+      ConsultarGuardian: consultarGuardian,
       crypto: adaptadorCriptografia,
       repo: repositorioCofre,
       fila: adaptadorFila,
@@ -2389,7 +2551,8 @@ class ContainerGovernanca {
       importarBackup,
       conferirPedido,
       emitirCredencial,
-      verificarApresentacao
+      verificarApresentacao,
+      consultarGuardian
     });
   }
 }
@@ -3508,6 +3671,132 @@ class EmissoresConfiaveisViewModel {
     if (botao) showIssued(Number(botao.dataset.iss), () => this._Apresentador.RenderizarGovernanca());
   }
 }
+/* ================= stk-governanca :: Camada de Apresentação :: GuardianViewModel ================= */
+
+/**
+ * ViewModel da aba Cartório (Systekna VPS Guardian) dentro da Governança.
+ */
+class GuardianViewModel {
+  constructor(container) {
+    this._useCase = container.ConsultarGuardian;
+    this._cfg = { baseUrl: '', apiKey: '' };
+  }
+
+  VincularEventos() {
+    const btnToggle = $('#grKeyToggle');
+    if (btnToggle) {
+      btnToggle.onclick = () => this._alternarVisibilidadeChave();
+    }
+
+    const btnSalvar = $('#grSave');
+    if (btnSalvar) {
+      btnSalvar.onclick = () => this._salvarConfiguracao();
+    }
+
+    const btnSync = $('#grSync');
+    if (btnSync) {
+      btnSync.onclick = () => this.AtualizarPainel();
+    }
+
+    const btnBuscar = $('#grSealGo');
+    if (btnBuscar) {
+      btnBuscar.onclick = () => this._consultarSelo();
+    }
+
+    const navBtn = document.querySelector('nav.dock button[data-v="vCartorio"]');
+    if (navBtn) {
+      navBtn.addEventListener('click', () => this._carregarAoAbrir());
+    }
+  }
+
+  _alternarVisibilidadeChave() {
+    const input = $('#grKey');
+    const icOpen = $('#grEyeOpen');
+    const icOff = $('#grEyeOff');
+    if (!input) return;
+    const revelar = input.type === 'password';
+    input.type = revelar ? 'text' : 'password';
+    if (icOpen) icOpen.hidden = revelar;
+    if (icOff) icOff.hidden = !revelar;
+  }
+
+  async _carregarAoAbrir() {
+    this._cfg = await this._useCase.CarregarConfig();
+    const urlEl = $('#grUrl');
+    const keyEl = $('#grKey');
+    if (urlEl) urlEl.value = this._cfg.baseUrl;
+    if (keyEl) keyEl.value = this._cfg.apiKey;
+    if (this._cfg.baseUrl) {
+      await this.AtualizarPainel();
+    } else {
+      this._renderizarOffline();
+    }
+  }
+
+  async _salvarConfiguracao() {
+    try {
+      this._cfg = await this._useCase.SalvarConfig({
+        baseUrl: $('#grUrl')?.value || '',
+        apiKey: $('#grKey')?.value || ''
+      });
+      toast(this._cfg.baseUrl ? 'Configuração do Cartório salva no cofre' : 'Cartório desativado (modo offline)');
+      if (this._cfg.baseUrl) {
+        await this.AtualizarPainel();
+      } else {
+        this._renderizarOffline();
+      }
+    } catch (erro) {
+      toast(erro.message || 'Erro ao salvar configuração', true);
+    }
+  }
+
+  _renderizarOffline() {
+    const st = $('#grStatus');
+    const meta = $('#grMeta');
+    const led = $('#grLedger');
+    if (st) st.textContent = 'Modo Offline — configure a URL da VPS Guardian abaixo para auditar o cartório.';
+    if (meta) meta.hidden = true;
+    if (led) led.hidden = true;
+  }
+
+  async AtualizarPainel() {
+    const st = $('#grStatus');
+    if (st) st.textContent = 'Consultando Systekna VPS Guardian…';
+    try {
+      const res = await this._useCase.ConsultarEstado(this._cfg);
+      if (!res.ativo) return this._renderizarOffline();
+
+      const m = res.metadados || {};
+      if (st) st.textContent = `Conectado · ${m.serviceId || m.service || 'stk-api-vps-guardian'}`;
+      if ($('#grDid')) $('#grDid').textContent = m.guardianDid || '—';
+      if ($('#grAlg')) $('#grAlg').textContent = m.algorithm || 'ECDSA-P256-SHA256';
+      if ($('#grMeta')) $('#grMeta').hidden = false;
+
+      if (res.ledger && $('#grLedger')) {
+        $('#grLedger').hidden = false;
+        $('#grHeight').textContent = String(res.ledger.index ?? res.ledger.height ?? '—');
+        $('#grHead').textContent = res.ledger.entryHash || res.ledger.headHash || '—';
+        $('#grLastProto').textContent = res.ledger.protocolId || '—';
+      }
+    } catch (erro) {
+      if (st) st.textContent = `Erro: ${erro.message}`;
+      toast(erro.message || 'Falha ao consultar Guardian', true);
+    }
+  }
+
+  async _consultarSelo() {
+    const out = $('#grSealOut');
+    if (!out) return;
+    out.textContent = 'Consultando protocolo…';
+    out.hidden = false;
+    try {
+      const selo = await this._useCase.ConsultarSelo(this._cfg, $('#grSealId')?.value || '');
+      out.textContent = JSON.stringify(selo, null, 2);
+    } catch (erro) {
+      out.textContent = `Erro: ${erro.message}`;
+    }
+  }
+}
 /* ================= stk-governanca :: Program (Bootstrap) ================= */
 
 /**
@@ -3519,7 +3808,8 @@ class ProgramaGovernanca {
       new FilaViewModel(ApresentadorPrincipalGovernanca),
       new VerificacaoViewModel(ApresentadorPrincipalGovernanca, governancaContainer),
       new RotacaoChaveViewModel(ApresentadorPrincipalGovernanca),
-      new EmissoresConfiaveisViewModel(ApresentadorPrincipalGovernanca)
+      new EmissoresConfiaveisViewModel(ApresentadorPrincipalGovernanca),
+      new GuardianViewModel(governancaContainer)
     ];
 
     viewModels.forEach((viewModel) => viewModel.VincularEventos());

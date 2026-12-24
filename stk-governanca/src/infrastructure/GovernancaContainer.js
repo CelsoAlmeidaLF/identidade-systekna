@@ -18,6 +18,7 @@ class ContainerGovernanca {
     const conferirPedido = new ConferirPedidoGovernancaUseCase(eventBus);
     const emitirCredencial = new EmitirCredencialGovernancaUseCase(eventBus);
     const verificarApresentacao = new VerificarApresentacaoGovernancaUseCase();
+    const consultarGuardian = new ConsultarGuardianUseCase(repositorioCofre);
 
     return Object.freeze({
       Criptografia: adaptadorCriptografia,
@@ -29,6 +30,7 @@ class ContainerGovernanca {
       ConferirPedido: conferirPedido,
       EmitirCredencial: emitirCredencial,
       VerificarApresentacao: verificarApresentacao,
+      ConsultarGuardian: consultarGuardian,
       crypto: adaptadorCriptografia,
       repo: repositorioCofre,
       fila: adaptadorFila,
@@ -37,7 +39,8 @@ class ContainerGovernanca {
       importarBackup,
       conferirPedido,
       emitirCredencial,
-      verificarApresentacao
+      verificarApresentacao,
+      consultarGuardian
     });
   }
 }

@@ -9,7 +9,8 @@ class ProgramaGovernanca {
       new FilaViewModel(ApresentadorPrincipalGovernanca),
       new VerificacaoViewModel(ApresentadorPrincipalGovernanca, governancaContainer),
       new RotacaoChaveViewModel(ApresentadorPrincipalGovernanca),
-      new EmissoresConfiaveisViewModel(ApresentadorPrincipalGovernanca)
+      new EmissoresConfiaveisViewModel(ApresentadorPrincipalGovernanca),
+      new GuardianViewModel(governancaContainer)
     ];
 
     viewModels.forEach((viewModel) => viewModel.VincularEventos());

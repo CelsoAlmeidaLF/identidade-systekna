@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{hash-do-script}}'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{hash-do-script}}'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="governanca.webmanifest">
@@ -138,10 +138,41 @@
       <div id="commonSet"></div>
     </section>
 
+    <section class="view" id="vCartorio">
+      <h2>Cartório (VPS Guardian)</h2>
+      <p class="sub">Auditoria notarial Zero-Knowledge. O motor 24/7 na VPS assina apenas hashes e mantém o ledger imutável.</p>
+      <div class="glass flat card">
+        <p class="hint" id="grStatus" style="margin:0">Modo Offline — configure a URL da VPS Guardian abaixo para auditar o cartório.</p>
+        <div id="grMeta" hidden style="margin-top:12px">
+          <div class="kr"><div class="h"><small>DID do Guardião</small></div><div class="v mono" id="grDid">—</div></div>
+          <div class="kr"><div class="h"><small>Algoritmo Notarial</small></div><div class="v mono" id="grAlg">—</div></div>
+        </div>
+        <div id="grLedger" hidden style="margin-top:12px">
+          <div class="kr"><div class="h"><small>Altura do Ledger</small></div><div class="v mono" id="grHeight">—</div></div>
+          <div class="kr"><div class="h"><small>Último Protocolo</small></div><div class="v mono" id="grLastProto">—</div></div>
+          <div class="kr"><div class="h"><small>Head Hash</small></div><div class="v mono" id="grHead">—</div></div>
+        </div>
+        <button class="btn ghost mt" id="grSync">Atualizar Cartório</button>
+      </div>
+
+      <div class="sec-h">Inspetor de Selos</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>Protocolo do Selo</span><div class="inrow"><input id="grSealId" class="mono" placeholder="VG-20261224-XXXXXXXX" autocomplete="off"><button class="mini" id="grSealGo">Consultar</button></div></label>
+        <pre class="mono" id="grSealOut" hidden style="margin-top:12px;overflow:auto;font-size:12px"></pre>
+      </div>
+
+      <div class="sec-h">Conexão com a VPS (salva cifrada no cofre)</div>
+      <div class="glass flat card">
+        <label class="f" style="margin-top:0"><span>URL da API Guardian</span><input id="grUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
+        <label class="f"><span>API Key (X-STK-API-Key)</span><div class="inrow"><input id="grKey" type="password" class="mono" placeholder="Chave de 32+ caracteres" autocomplete="off"><button class="mini sm" id="grKeyToggle" type="button" aria-label="Alternar visibilidade da API Key"><svg id="grEyeOpen" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg id="grEyeOff" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div></label>
+        <button class="btn" id="grSave">Salvar conexão</button>
+      </div>
+    </section>
+
   </div>
 </section>
 
-<nav class="dock glass" aria-label="Navegação" style="--n:4"><button data-v="vPanel" aria-current="true"><span data-ic="home"></span>Painel</button><button data-v="vIssue" aria-current="false"><span data-ic="stamp"></span>Fila</button><button data-v="vVerify" aria-current="false"><span data-ic="scan"></span>Verificar</button><button data-v="vGov" aria-current="false"><span data-ic="gov"></span>Governança</button></nav>
+<nav class="dock glass" aria-label="Navegação" style="--n:5"><button data-v="vPanel" aria-current="true"><span data-ic="home"></span>Painel</button><button data-v="vIssue" aria-current="false"><span data-ic="stamp"></span>Fila</button><button data-v="vVerify" aria-current="false"><span data-ic="scan"></span>Verificar</button><button data-v="vCartorio" aria-current="false"><span data-ic="shield"></span>Cartório</button><button data-v="vGov" aria-current="false"><span data-ic="gov"></span>Governança</button></nav>
 
 <!-- @inclui ../../compartilhado/src/folha.html -->
 <script>
@@ -152,16 +183,19 @@
 <!-- @inclui ../../compartilhado/src/architecture/DomainEventBus.js -->
 <!-- @inclui ../../compartilhado/src/architecture/Ports.js -->
 <!-- @inclui ../../compartilhado/src/architecture/InfraAdapters.js -->
+<!-- @inclui ../../compartilhado/src/architecture/GuardianNotaryAdapter.js -->
 <!-- @inclui domain/GovernancaEstado.js -->
 <!-- @inclui application/GovernancaUseCases.js -->
 <!-- @inclui application/EmitirCredencialUseCase.js -->
 <!-- @inclui application/VerificarApresentacaoUseCase.js -->
+<!-- @inclui application/ConsultarGuardianUseCase.js -->
 <!-- @inclui infrastructure/GovernancaContainer.js -->
 <!-- @inclui presentation/GovernancaPresenter.js -->
 <!-- @inclui presentation/viewmodels/FilaViewModel.js -->
 <!-- @inclui presentation/viewmodels/VerificacaoViewModel.js -->
 <!-- @inclui presentation/viewmodels/RotacaoChaveViewModel.js -->
 <!-- @inclui presentation/viewmodels/EmissoresConfiaveisViewModel.js -->
+<!-- @inclui presentation/viewmodels/GuardianViewModel.js -->
 <!-- @inclui program.js -->
 </script>
 </body>
