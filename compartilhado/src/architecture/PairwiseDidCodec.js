@@ -30,4 +30,27 @@ class PairwiseDidCodec {
       seed32: new Uint8Array(bits)
     };
   }
+
+  /**
+   * Deriva a identidade completa (par Ed25519 + did:key exclusivo) para um serviço específico
+   * e zera o buffer intermediário da semente em memória (Zero-Trace).
+   */
+  static async DerivarIdentidadePairwise(seedBytes, serviceId, epoch = 1) {
+    const { serviceId: slug, epoch: ep, seed32 } = await PairwiseDidCodec.DerivarSementePairwise(
+      seedBytes,
+      serviceId,
+      epoch
+    );
+    try {
+      if (typeof edFromSeed !== 'function' || typeof didFromEd !== 'function') {
+        throw new Error('Funções criptográficas Ed25519 do núcleo não carregadas.');
+      }
+      const ed = await edFromSeed(seed32);
+      const did = didFromEd(ed.pubRaw);
+      return { serviceId: slug, epoch: ep, did, ed };
+    } finally {
+      if (typeof zeroizarBuffer === 'function') zeroizarBuffer(seed32);
+      else seed32.fill(0);
+    }
+  }
 }
