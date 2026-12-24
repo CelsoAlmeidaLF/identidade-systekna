@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s+nU5kLKvJ8YXAMcM3PVZue+Wry8AiYsvYf4Jz27X4w='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ONdLGSycqEDCsinWPSABiTPyl2FEF85cLr40j/edi4w='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="servicos.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.4.0</p>
+<p class="ver boot" aria-hidden="true">Versão 1.5.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.4.0</p>
+    <p class="ver">Versão 1.5.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.4.0</p>
+    <p class="ver">Versão 1.5.0</p>
   </div>
 </section>
 
@@ -615,7 +615,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.4.0';
+const APP_VERSION='1.5.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -2187,6 +2187,87 @@ class SdJwtCodec {
     }
 
     return { jwt, revelados };
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: PairwiseDidCodec (HKDF-SHA256) ================= */
+
+/**
+ * Derivação determinística de chaves Pairwise por serviço (anti-correlação entre apps Systekna).
+ * Usa HKDF-SHA256 sobre a seed BIP-39 com info = "systekna:pairwise:v1:<serviceId>:<epoch>".
+ */
+class PairwiseDidCodec {
+  static ValidarServiceId(serviceId) {
+    const slug = String(serviceId || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(slug)) {
+      throw new Error('serviceId inválido. Use apenas letras minúsculas, números e hífen (ex.: zion-agenda).');
+    }
+    return slug;
+  }
+
+  static async DerivarSementePairwise(seedBytes, serviceId, epoch = 1) {
+    const slug = PairwiseDidCodec.ValidarServiceId(serviceId);
+    const ep = Math.max(1, parseInt(epoch, 10) || 1);
+    const ikm = await crypto.subtle.importKey('raw', seedBytes, 'HKDF', false, ['deriveBits']);
+    const info = new TextEncoder().encode(`systekna:pairwise:v1:${slug}:${ep}`);
+    const salt = new TextEncoder().encode('systekna-ssi-pairwise-salt-v1');
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt, info },
+      ikm,
+      256
+    );
+    return {
+      serviceId: slug,
+      epoch: ep,
+      seed32: new Uint8Array(bits)
+    };
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: QrScannerAdapter ================= */
+
+/**
+ * Leitor de QR Code nativo via BarcodeDetector (offline, sem bibliotecas externas).
+ * Faz fallback gracioso caso o navegador não suporte BarcodeDetector.
+ */
+class QrScannerAdapter {
+  static Suportado() {
+    return typeof window !== 'undefined' && 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
+  }
+
+  static async EscanearUmaVez(videoEl) {
+    if (!QrScannerAdapter.Suportado()) {
+      throw new Error('Leitor de QR nativo não suportado neste navegador. Use copiar/colar ou arquivo.');
+    }
+    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+      audio: false
+    });
+    videoEl.srcObject = stream;
+    await videoEl.play();
+
+    return new Promise((resolve, reject) => {
+      let ativo = true;
+      const parar = () => {
+        ativo = false;
+        stream.getTracks().forEach((t) => t.stop());
+        videoEl.srcObject = null;
+      };
+      const tick = async () => {
+        if (!ativo) return;
+        try {
+          const codigos = await detector.detect(videoEl);
+          if (codigos && codigos.length > 0 && codigos[0].rawValue) {
+            parar();
+            return resolve(codigos[0].rawValue);
+          }
+        } catch (erro) {
+          parar();
+          return reject(erro);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
   }
 }
 /* ================= stk-servicos :: Camada de Domínio :: Entidades e Políticas ================= */

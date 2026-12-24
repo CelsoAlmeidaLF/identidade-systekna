@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1v1RCm5g0EGfxNlE9KU2tCAIaEdk/8QHfc8eEHQQvrs='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0mbXq7JhN7p9ivPQQ+Wb8qR9T+e+C+rTtm3xexRnx20='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="carteira.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.4.0</p>
+<p class="ver boot" aria-hidden="true">Versão 1.5.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.4.0</p>
+    <p class="ver">Versão 1.5.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.4.0</p>
+    <p class="ver">Versão 1.5.0</p>
   </div>
 </section>
 
@@ -509,7 +509,7 @@ body[data-screen="sApp"] .dock{display:grid}
         <button class="btn" id="envSealBtn">Selar envelope .envc</button>
         <div id="envOutBox" hidden>
           <label class="f"><span>Envelope .envc gerado</span><textarea class="mono" id="envOutJson" rows="5" readonly></textarea></label>
-          <button class="btn ghost" id="envDownBtn">Baixar arquivo .envc</button>
+          <div class="pair"><button class="btn ghost" id="envDownBtn">Baixar .envc</button><button class="btn ghost" id="envPdfBtn">Gerar PDF do Contrato</button></div>
         </div>
       </div>
       <div id="envOpen" hidden>
@@ -606,7 +606,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.4.0';
+const APP_VERSION='1.5.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -2071,6 +2071,87 @@ class SdJwtCodec {
     }
 
     return { jwt, revelados };
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: PairwiseDidCodec (HKDF-SHA256) ================= */
+
+/**
+ * Derivação determinística de chaves Pairwise por serviço (anti-correlação entre apps Systekna).
+ * Usa HKDF-SHA256 sobre a seed BIP-39 com info = "systekna:pairwise:v1:<serviceId>:<epoch>".
+ */
+class PairwiseDidCodec {
+  static ValidarServiceId(serviceId) {
+    const slug = String(serviceId || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(slug)) {
+      throw new Error('serviceId inválido. Use apenas letras minúsculas, números e hífen (ex.: zion-agenda).');
+    }
+    return slug;
+  }
+
+  static async DerivarSementePairwise(seedBytes, serviceId, epoch = 1) {
+    const slug = PairwiseDidCodec.ValidarServiceId(serviceId);
+    const ep = Math.max(1, parseInt(epoch, 10) || 1);
+    const ikm = await crypto.subtle.importKey('raw', seedBytes, 'HKDF', false, ['deriveBits']);
+    const info = new TextEncoder().encode(`systekna:pairwise:v1:${slug}:${ep}`);
+    const salt = new TextEncoder().encode('systekna-ssi-pairwise-salt-v1');
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt, info },
+      ikm,
+      256
+    );
+    return {
+      serviceId: slug,
+      epoch: ep,
+      seed32: new Uint8Array(bits)
+    };
+  }
+}
+/* ================= compartilhado :: Camada de Infraestrutura :: QrScannerAdapter ================= */
+
+/**
+ * Leitor de QR Code nativo via BarcodeDetector (offline, sem bibliotecas externas).
+ * Faz fallback gracioso caso o navegador não suporte BarcodeDetector.
+ */
+class QrScannerAdapter {
+  static Suportado() {
+    return typeof window !== 'undefined' && 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
+  }
+
+  static async EscanearUmaVez(videoEl) {
+    if (!QrScannerAdapter.Suportado()) {
+      throw new Error('Leitor de QR nativo não suportado neste navegador. Use copiar/colar ou arquivo.');
+    }
+    const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+      audio: false
+    });
+    videoEl.srcObject = stream;
+    await videoEl.play();
+
+    return new Promise((resolve, reject) => {
+      let ativo = true;
+      const parar = () => {
+        ativo = false;
+        stream.getTracks().forEach((t) => t.stop());
+        videoEl.srcObject = null;
+      };
+      const tick = async () => {
+        if (!ativo) return;
+        try {
+          const codigos = await detector.detect(videoEl);
+          if (codigos && codigos.length > 0 && codigos[0].rawValue) {
+            parar();
+            return resolve(codigos[0].rawValue);
+          }
+        } catch (erro) {
+          parar();
+          return reject(erro);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
   }
 }
 /* ================= stk-carteira :: Camada de Domínio :: Entidades e Value Objects ================= */
@@ -4283,6 +4364,7 @@ class EnvelopeEnvcViewModel {
 
     if ($('#envSealBtn')) $('#envSealBtn').onclick = () => this._selar();
     if ($('#envDownBtn')) $('#envDownBtn').onclick = () => this._baixar();
+    if ($('#envPdfBtn')) $('#envPdfBtn').onclick = () => this._gerarPdfContrato();
     if ($('#envVerifyBtn')) $('#envVerifyBtn').onclick = () => this._verificar();
 
     const fileInput = $('#envFileIn');
@@ -4341,6 +4423,21 @@ class EnvelopeEnvcViewModel {
     a.download = nome;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  _gerarPdfContrato() {
+    if (!this._ultimoEnvelope) return;
+    const env = this._ultimoEnvelope;
+    const titulo = ($('#envTitle')?.value || 'Documento Assinado').trim();
+    const corpo = ($('#envMd')?.value || '').trim();
+    const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const selo = env.guardianSeal?.protocolId || 'Modo Offline (Assinatura Ed25519 Local)';
+    const w = window.open('', '_blank', 'width=820,height=900');
+    if (!w) return toast('Permita pop-ups para gerar o PDF do contrato.', true);
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHtml(titulo)}</title><style>body{font:14px/1.6 system-ui,sans-serif;color:#111;max-width:720px;margin:32px auto;padding:0 20px}h1{font-size:22px;border-bottom:1px solid #ccc;padding-bottom:8px}pre.doc{white-space:pre-wrap;font-family:inherit;background:#f8faf9;padding:16px;border-radius:8px;border:1px solid #dce5e0}.proof{margin-top:24px;padding:14px;border:1px solid #168a5b;border-radius:8px;font:12px/1.5 monospace;background:#f2faf6;word-break:break-all}</style></head><body><h1>${escHtml(titulo)}</h1><pre class="doc">${escHtml(corpo)}</pre><div class="proof"><strong>PROVA CRIPTOGRÁFICA SYSTEKNA (.envc)</strong><br>Emissor (DID): ${escHtml(env.issuerDid)}<br>Data (UTC): ${escHtml(env.createdAt)}<br>SHA-256 Conteúdo: ${escHtml(env.contentSha256)}<br>Protocolo Guardian: ${escHtml(selo)}</div></body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
   }
 
   async _verificar() {

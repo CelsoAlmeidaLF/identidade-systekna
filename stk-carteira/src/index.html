@@ -114,7 +114,7 @@
         <button class="btn" id="envSealBtn">Selar envelope .envc</button>
         <div id="envOutBox" hidden>
           <label class="f"><span>Envelope .envc gerado</span><textarea class="mono" id="envOutJson" rows="5" readonly></textarea></label>
-          <button class="btn ghost" id="envDownBtn">Baixar arquivo .envc</button>
+          <div class="pair"><button class="btn ghost" id="envDownBtn">Baixar .envc</button><button class="btn ghost" id="envPdfBtn">Gerar PDF do Contrato</button></div>
         </div>
       </div>
       <div id="envOpen" hidden>
@@ -145,6 +145,8 @@
 <!-- @inclui ../../compartilhado/src/architecture/InfraAdapters.js -->
 <!-- @inclui ../../compartilhado/src/architecture/GuardianNotaryAdapter.js -->
 <!-- @inclui ../../compartilhado/src/architecture/SdJwtCodec.js -->
+<!-- @inclui ../../compartilhado/src/architecture/PairwiseDidCodec.js -->
+<!-- @inclui ../../compartilhado/src/architecture/QrScannerAdapter.js -->
 <!-- @inclui domain/IdentidadePerfil.js -->
 <!-- @inclui domain/CredencialPolicy.js -->
 <!-- @inclui application/CarteiraUseCases.js -->

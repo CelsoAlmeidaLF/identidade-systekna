@@ -5,6 +5,7 @@ const fs = require('fs');
 if (process.platform === 'linux') {
   app.setName('Carteira Systekna SSI');
 }
+app.setAsDefaultProtocolClient('systekna');
 
 function createWindow() {
   const mainWindow = new BrowserWindow({
