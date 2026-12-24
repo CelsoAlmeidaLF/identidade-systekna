@@ -34,7 +34,8 @@ class ContainerCarteira {
       SolicitarIdentidade: new CasoUsoSolicitarIdentidade(eventBus),
       ValidarCartaoServico: new CasoUsoValidarCartaoServico(),
       ServicoIdentidades: servicoIdentidades,
-      SincronizarFilas: sincronizarFilas
+      SincronizarFilas: sincronizarFilas,
+      EnvelopeEnvc: new EnvelopeEnvcUseCase()
     });
   }
 }

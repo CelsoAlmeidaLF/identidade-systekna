@@ -9,7 +9,8 @@ class ProgramaCarteira {
 
     const viewModels = [
       new CredenciaisViewModel(ApresentadorPrincipalCarteira),
-      new MensagensCifradasViewModel()
+      new MensagensCifradasViewModel(),
+      new EnvelopeEnvcViewModel(ContainerPrincipalCarteira.EnvelopeEnvc)
     ];
 
     viewModels.forEach((viewModel) => viewModel.VincularEventos());

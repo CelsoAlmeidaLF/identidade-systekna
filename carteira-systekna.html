@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gI/yVjg2cQJNSZzftnC8RTj+scdgrz9mHxMz63Ziqos='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dokgREhkUj4BNdwDQcAf6YnL5h+aZyjWTG45+eoXZhE='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="carteira.webmanifest">
@@ -493,6 +493,30 @@ body[data-screen="sApp"] .dock{display:grid}
         <label class="f" style="margin-top:0"><span>Mensagem cifrada recebida</span><textarea class="mono" id="mIn" rows="4" spellcheck="false" placeholder="smsg1.…"></textarea></label>
         <button class="btn" id="mOpen">Decifrar com minha chave</button>
         <div id="mOpenOut"></div>
+      </div>
+
+      <div class="sec-h">Envelopes .envc (Markdown &amp; Cartório Guardian)</div>
+      <div class="seg" id="envSeg" style="--n:2"><span class="ind"></span><button aria-pressed="true">Selar .envc</button><button aria-pressed="false">Abrir / Verificar</button></div>
+      <div id="envCreate">
+        <label class="f" style="margin-top:0"><span>Título do documento</span><input id="envTitle" autocomplete="off" placeholder="Contrato de Prestação de Serviços"></label>
+        <label class="f"><span>Conteúdo (Markdown)</span><textarea id="envMd" rows="5" placeholder="# Cláusula 1&#10;Escreva o documento em Markdown..."></textarea></label>
+        <label class="f"><span>E-mail do destinatário (opcional — salvo apenas como hash SHA-256 PII)</span><input id="envEmail" type="email" autocomplete="off" placeholder="cliente@exemplo.com"></label>
+        <details class="raw" style="margin-top:10px">
+          <summary>Carimbar no VPS Guardian (opcional)</summary>
+          <label class="f"><span>URL do Guardian</span><input id="envGrUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
+          <label class="f"><span>API Key (X-STK-API-Key)</span><div class="inrow"><input id="envGrKey" type="password" class="mono" placeholder="Chave de 32+ caracteres" autocomplete="off"><button class="mini sm" id="envGrKeyToggle" type="button" aria-label="Alternar visibilidade da API Key"><svg id="envEyeOpen" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg><svg id="envEyeOff" class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.8 21.8 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg></button></div></label>
+        </details>
+        <button class="btn" id="envSealBtn">Selar envelope .envc</button>
+        <div id="envOutBox" hidden>
+          <label class="f"><span>Envelope .envc gerado</span><textarea class="mono" id="envOutJson" rows="5" readonly></textarea></label>
+          <button class="btn ghost" id="envDownBtn">Baixar arquivo .envc</button>
+        </div>
+      </div>
+      <div id="envOpen" hidden>
+        <label class="f" style="margin-top:0"><span>Carregar arquivo .envc</span><input id="envFileIn" type="file" accept=".envc,.json"></label>
+        <label class="f"><span>Ou colar conteúdo .envc</span><textarea class="mono" id="envInText" rows="5" spellcheck="false" placeholder="{&quot;schema&quot;:&quot;stk.envelope.envc.v1&quot;...}"></textarea></label>
+        <button class="btn" id="envVerifyBtn">Verificar assinatura e integridade</button>
+        <pre class="mono" id="envVerifyOut" hidden style="margin-top:12px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
       </div>
     </section>
 
@@ -1862,6 +1886,78 @@ class FirestoreFilaAdapter extends IFilaTransporte {
   iniciar(callbackSincronizacao) { iniciarFilas(callbackSincronizacao); }
   parar() { pararFilas(); }
 }
+/* ================= compartilhado :: Camada de Infraestrutura :: GuardianNotaryAdapter ================= */
+
+/**
+ * Adaptador opcional para notarização remota Zero-Knowledge via Systekna VPS Guardian.
+ * Envia apenas hashes SHA-256, DID e nonce; nunca transmite chaves privadas nem dados abertos.
+ */
+class GuardianNotaryAdapter {
+  constructor({ baseUrl = '', apiKey = '' } = {}) {
+    this._baseUrl = (baseUrl || '').replace(/\/+$/, '');
+    this._apiKey = apiKey || '';
+  }
+
+  EstaAtivo() {
+    return Boolean(this._baseUrl);
+  }
+
+  _headers(comJson = false) {
+    const h = { Accept: 'application/json' };
+    if (comJson) h['Content-Type'] = 'application/json';
+    if (this._apiKey) h['X-STK-API-Key'] = this._apiKey;
+    return h;
+  }
+
+  async _requisitar(caminho, opcoes = {}) {
+    if (!this.EstaAtivo()) {
+      throw new Error('Guardian remoto não configurado (modo offline ativo).');
+    }
+    const resp = await fetch(`${this._baseUrl}${caminho}`, opcoes);
+    const dados = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(dados.error || `Falha no Guardian (HTTP ${resp.status}).`);
+    }
+    return dados;
+  }
+
+  async ObterMetadados() {
+    return this._requisitar('/api/v1/guardian/metadata', {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+
+  async SelarHash({ envelopeSha256, clientDid, vcSha256 = '', certificateSha256 = '', nonce }) {
+    const payload = {
+      schema: 'stk.vps-guardian.seal-request.v1',
+      envelopeSha256,
+      clientDid,
+      vcSha256,
+      certificateSha256,
+      nonce
+    };
+    return this._requisitar('/api/v1/guardian/seals', {
+      method: 'POST',
+      headers: this._headers(true),
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async ConsultarSelo(protocolId) {
+    return this._requisitar(`/api/v1/guardian/seals/${encodeURIComponent(protocolId)}`, {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+
+  async ConsultarUltimoLedger() {
+    return this._requisitar('/api/v1/guardian/ledger/latest', {
+      method: 'GET',
+      headers: this._headers(false)
+    });
+  }
+}
 /* ================= stk-carteira :: Camada de Domínio :: Entidades e Value Objects ================= */
 
 /**
@@ -2704,6 +2800,102 @@ class CasoUsoSincronizarFilas {
     throw new Error('Não há pedido seu com este número.');
   }
 }
+/* ================= stk-carteira :: Camada de Aplicação :: EnvelopeEnvcUseCase ================= */
+
+/**
+ * Caso de uso para criar, selar (Ed25519 + SHA-256 + selo Guardian opcional)
+ * e verificar envelopes criptografados no formato .envc.
+ */
+class EnvelopeEnvcUseCase {
+  async _sha256Hex(texto) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async SelarDocumento({ titulo, conteudoMarkdown, destinatarioEmail = '', guardianUrl = '', guardianKey = '' }) {
+    if (!ses || !ses.ed || !ses.did) {
+      throw new Error('Desbloqueie a carteira antes de selar um envelope.');
+    }
+    const corpo = (conteudoMarkdown || '').trim();
+    if (!corpo) throw new Error('Escreva o conteúdo do documento em Markdown antes de selar.');
+
+    const criadoEm = new Date().toISOString();
+    const contentSha256 = await this._sha256Hex(corpo);
+    const recipientHash = destinatarioEmail.trim()
+      ? await this._sha256Hex(destinatarioEmail.trim().toLowerCase())
+      : null;
+
+    const payload = {
+      schema: 'stk.envelope.envc.v1',
+      title: (titulo || 'Documento sem título').trim(),
+      format: 'markdown',
+      createdAt: criadoEm,
+      issuerDid: ses.did,
+      contentSha256,
+      recipientPiiHash: recipientHash,
+      content: corpo
+    };
+
+    const jwt = await signJwt(
+      { alg: 'EdDSA', typ: 'stk.envc+jwt', kid: ses.did },
+      payload,
+      ses.ed.privateKey
+    );
+
+    const envelope = {
+      schema: 'stk.envelope.envc.v1',
+      jwt,
+      contentSha256,
+      issuerDid: ses.did,
+      createdAt: criadoEm,
+      guardianSeal: null
+    };
+
+    if (guardianUrl && guardianUrl.trim()) {
+      const adapter = new GuardianNotaryAdapter({ baseUrl: guardianUrl.trim(), apiKey: guardianKey.trim() });
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+      envelope.guardianSeal = await adapter.SelarHash({
+        envelopeSha256: await this._sha256Hex(jwt),
+        clientDid: ses.did,
+        nonce
+      });
+    }
+
+    return envelope;
+  }
+
+  async AbrirEVerificar(jsonTexto) {
+    let env;
+    try {
+      env = JSON.parse(jsonTexto);
+    } catch {
+      throw new Error('Arquivo .envc inválido (JSON malformado).');
+    }
+    if (!env || !env.jwt) throw new Error('Envelope .envc sem token JWT assinado.');
+
+    const verificado = await verifyJwt(env.jwt, 'stk.envc+jwt');
+    const payload = verificado.payload || {};
+    const hashCalculado = await this._sha256Hex(payload.content || '');
+    if (hashCalculado !== payload.contentSha256) {
+      throw new Error('Integridade violada: o hash SHA-256 do conteúdo não confere.');
+    }
+
+    return {
+      valido: true,
+      title: payload.title || 'Sem título',
+      issuerDid: payload.issuerDid || verificado.did,
+      createdAt: payload.createdAt || '',
+      contentSha256: payload.contentSha256,
+      recipientPiiHash: payload.recipientPiiHash || null,
+      content: payload.content || '',
+      guardianSeal: env.guardianSeal || null
+    };
+  }
+}
 /* ================= stk-carteira :: Camada de Infraestrutura :: Composition Root (Factory Pattern) ================= */
 
 /**
@@ -2740,7 +2932,8 @@ class ContainerCarteira {
       SolicitarIdentidade: new CasoUsoSolicitarIdentidade(eventBus),
       ValidarCartaoServico: new CasoUsoValidarCartaoServico(),
       ServicoIdentidades: servicoIdentidades,
-      SincronizarFilas: sincronizarFilas
+      SincronizarFilas: sincronizarFilas,
+      EnvelopeEnvc: new EnvelopeEnvcUseCase()
     });
   }
 }
@@ -3934,6 +4127,128 @@ class MensagensCifradasViewModel {
     copy(botao.dataset.copyid === 'did' ? ses.did : ses.xMb);
   }
 }
+/* ================= stk-carteira :: Camada de Apresentação :: EnvelopeEnvcViewModel ================= */
+
+/**
+ * ViewModel para criação/selamento (Markdown + Guardian opcional) e verificação de envelopes .envc.
+ */
+class EnvelopeEnvcViewModel {
+  constructor(useCase) {
+    this._useCase = useCase;
+    this._ultimoEnvelope = null;
+  }
+
+  VincularEventos() {
+    const seg = $('#envSeg');
+    if (seg) {
+      seg.querySelectorAll('button').forEach((btn, idx) => {
+        btn.onclick = () => {
+          seg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === idx)));
+          if ($('#envCreate')) $('#envCreate').hidden = idx !== 0;
+          if ($('#envOpen')) $('#envOpen').hidden = idx !== 1;
+        };
+      });
+    }
+
+    const btnToggle = $('#envGrKeyToggle');
+    if (btnToggle) {
+      btnToggle.onclick = () => {
+        const input = $('#envGrKey');
+        const icOpen = $('#envEyeOpen');
+        const icOff = $('#envEyeOff');
+        if (!input) return;
+        const revelar = input.type === 'password';
+        input.type = revelar ? 'text' : 'password';
+        if (icOpen) icOpen.hidden = revelar;
+        if (icOff) icOff.hidden = !revelar;
+      };
+    }
+
+    if ($('#envSealBtn')) $('#envSealBtn').onclick = () => this._selar();
+    if ($('#envDownBtn')) $('#envDownBtn').onclick = () => this._baixar();
+    if ($('#envVerifyBtn')) $('#envVerifyBtn').onclick = () => this._verificar();
+
+    const fileInput = $('#envFileIn');
+    if (fileInput) {
+      fileInput.onchange = async () => {
+        const f = fileInput.files && fileInput.files[0];
+        if (!f) return;
+        const txt = await f.text();
+        if ($('#envInText')) $('#envInText').value = txt;
+        await this._verificar();
+      };
+    }
+
+    // Suporte automático ao shell Electron (abertura por duplo clique em .envc)
+    if (window.stkDesktop && typeof window.stkDesktop.getOpenedFile === 'function') {
+      window.stkDesktop.getOpenedFile().then((arq) => {
+        if (arq && arq.content && $('#envInText')) {
+          $('#envInText').value = arq.content;
+          if ($('#envCreate')) $('#envCreate').hidden = true;
+          if ($('#envOpen')) $('#envOpen').hidden = false;
+          this._verificar();
+        }
+      }).catch(() => {});
+    }
+  }
+
+  async _selar() {
+    try {
+      const env = await this._useCase.SelarDocumento({
+        titulo: $('#envTitle')?.value || '',
+        conteudoMarkdown: $('#envMd')?.value || '',
+        destinatarioEmail: $('#envEmail')?.value || '',
+        guardianUrl: $('#envGrUrl')?.value || '',
+        guardianKey: $('#envGrKey')?.value || ''
+      });
+      this._ultimoEnvelope = env;
+      const json = JSON.stringify(env, null, 2);
+      if ($('#envOutJson')) $('#envOutJson').value = json;
+      if ($('#envOutBox')) $('#envOutBox').hidden = false;
+      const msg = env.guardianSeal
+        ? `Envelope .envc selado e carimbado (${env.guardianSeal.protocolId || 'Guardian OK'})`
+        : 'Envelope .envc selado com Ed25519 (modo offline)';
+      toast(msg);
+    } catch (erro) {
+      toast(erro.message || 'Erro ao selar envelope .envc', true);
+    }
+  }
+
+  _baixar() {
+    if (!this._ultimoEnvelope) return;
+    const nome = ($('#envTitle')?.value || 'documento').trim().replace(/[^a-zA-Z0-9_-]+/g, '_') + '.envc';
+    const blob = new Blob([JSON.stringify(this._ultimoEnvelope, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nome;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async _verificar() {
+    const out = $('#envVerifyOut');
+    if (!out) return;
+    out.hidden = false;
+    out.textContent = 'Verificando assinatura Ed25519 e integridade SHA-256…';
+    try {
+      const res = await this._useCase.AbrirEVerificar($('#envInText')?.value || '');
+      const linhas = [
+        `STATUS: ASSINATURA ED25519 E INTEGRIDADE VÁLIDAS`,
+        `Título: ${res.title}`,
+        `Emissor (DID): ${res.issuerDid}`,
+        `Data: ${res.createdAt}`,
+        `SHA-256: ${res.contentSha256}`
+      ];
+      if (res.recipientPiiHash) linhas.push(`Destinatário (SHA-256 PII): ${res.recipientPiiHash}`);
+      if (res.guardianSeal) linhas.push(`Selo Guardian: ${res.guardianSeal.protocolId || 'Presente'}`);
+      linhas.push('', '--- CONTEÚDO MARKDOWN ---', res.content);
+      out.textContent = linhas.join('\n');
+    } catch (erro) {
+      out.textContent = `ERRO DE VERIFICAÇÃO: ${erro.message}`;
+    }
+  }
+}
 /* ================= stk-carteira :: Program (Bootstrap) ================= */
 
 /**
@@ -3945,7 +4260,8 @@ class ProgramaCarteira {
 
     const viewModels = [
       new CredenciaisViewModel(ApresentadorPrincipalCarteira),
-      new MensagensCifradasViewModel()
+      new MensagensCifradasViewModel(),
+      new EnvelopeEnvcViewModel(ContainerPrincipalCarteira.EnvelopeEnvc)
     ];
 
     viewModels.forEach((viewModel) => viewModel.VincularEventos());
