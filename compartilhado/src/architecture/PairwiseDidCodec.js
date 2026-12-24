@@ -5,12 +5,45 @@
  * Usa HKDF-SHA256 sobre a seed BIP-39 com info = "systekna:pairwise:v1:<serviceId>:<epoch>".
  */
 class PairwiseDidCodec {
+  // Trade-off 2 (Recuperação BIP-39): catálogo canônico e imutável de serviceIds oficiais Systekna.
+  static CATALOGO_SERVICOS = Object.freeze({
+    'zion-agenda': 'ZION Agenda',
+    'financ-app': 'FINANC',
+    'fitness-app': 'Fitness',
+    'escolinha-app': 'Escolinha'
+  });
+
   static ValidarServiceId(serviceId) {
     const slug = String(serviceId || '').trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(slug)) {
       throw new Error('serviceId inválido. Use apenas letras minúsculas, números e hífen (ex.: zion-agenda).');
     }
     return slug;
+  }
+
+  // Trade-off 3 (Rotação Isolada): lê e incrementa o epoch apenas do serviço alvo sem afetar os demais.
+  static ObterEpoch(mapaEpochs = {}, serviceId) {
+    const slug = PairwiseDidCodec.ValidarServiceId(serviceId);
+    return Math.max(1, parseInt(mapaEpochs?.[slug], 10) || 1);
+  }
+
+  static RotacionarEpoch(mapaEpochs = {}, serviceId) {
+    const slug = PairwiseDidCodec.ValidarServiceId(serviceId);
+    const atual = PairwiseDidCodec.ObterEpoch(mapaEpochs, slug);
+    return { ...mapaEpochs, [slug]: atual + 1 };
+  }
+
+  // Trade-off 4 (UX invisível) + Trade-off 1 (Escopo por serviço): resolve automaticamente a identidade
+  // pairwise pelo serviceId lido do QR Code / desafio, sem expor complexidade ao usuário.
+  static async ResolverParaServico(seedBytes, serviceId, mapaEpochs = {}) {
+    const slug = PairwiseDidCodec.ValidarServiceId(serviceId);
+    const epoch = PairwiseDidCodec.ObterEpoch(mapaEpochs, slug);
+    const identidade = await PairwiseDidCodec.DerivarIdentidadePairwise(seedBytes, slug, epoch);
+    return {
+      ...identidade,
+      nomeServico: PairwiseDidCodec.CATALOGO_SERVICOS[slug] || slug,
+      oficialCatalogo: Object.prototype.hasOwnProperty.call(PairwiseDidCodec.CATALOGO_SERVICOS, slug)
+    };
   }
 
   static async DerivarSementePairwise(seedBytes, serviceId, epoch = 1) {
