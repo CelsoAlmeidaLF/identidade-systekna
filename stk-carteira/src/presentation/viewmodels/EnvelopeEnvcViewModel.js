@@ -70,6 +70,7 @@ class EnvelopeEnvcViewModel {
         titulo: $('#envTitle')?.value || '',
         conteudoMarkdown: $('#envMd')?.value || '',
         destinatarioEmail: $('#envEmail')?.value || '',
+        destinatarioXPub: $('#envToX')?.value || '',
         guardianUrl: $('#envGrUrl')?.value || '',
         guardianKey: $('#envGrKey')?.value || ''
       });

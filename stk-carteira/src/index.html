@@ -106,6 +106,7 @@
         <label class="f" style="margin-top:0"><span>Título do documento</span><input id="envTitle" autocomplete="off" placeholder="Contrato de Prestação de Serviços"></label>
         <label class="f"><span>Conteúdo (Markdown)</span><textarea id="envMd" rows="5" placeholder="# Cláusula 1&#10;Escreva o documento em Markdown..."></textarea></label>
         <label class="f"><span>E-mail do destinatário (opcional — salvo apenas como hash SHA-256 PII)</span><input id="envEmail" type="email" autocomplete="off" placeholder="cliente@exemplo.com"></label>
+        <label class="f"><span>Chave X25519 do destinatário (opcional — cifra o corpo do .envc)</span><input id="envToX" class="mono" autocomplete="off" placeholder="z6LS…"></label>
         <details class="raw" style="margin-top:10px">
           <summary>Carimbar no VPS Guardian (opcional)</summary>
           <label class="f"><span>URL do Guardian</span><input id="envGrUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
@@ -152,9 +153,10 @@
         <button class="btn ghost" id="kycGenBtn">Gerar Prova KYC Zero-Knowledge</button>
         <pre class="mono" id="kycOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
 
-        <div class="sec-h" style="margin-top:16px">Assinar Arquivo Binário (PDF, PNG, DOCX)</div>
+        <div class="sec-h" style="margin-top:16px">Assinar / Verificar Arquivo Binário (PDF, PNG, DOCX)</div>
         <label class="f" style="margin-top:0"><span>Selecionar arquivo</span><input id="fsigFile" type="file"></label>
-        <button class="btn ghost" id="fsigBtn">Assinar arquivo com Ed25519</button>
+        <div class="pair"><button class="btn ghost" id="fsigBtn">Assinar com Ed25519</button><button class="btn ghost" id="fsigVerBtn">Verificar Arquivo + Recibo</button></div>
+        <label class="f"><span>Recibo JSON (para verificação)</span><textarea id="fsigRecibo" class="mono" rows="3" spellcheck="false" placeholder="{&quot;schema&quot;:&quot;stk.filesig.v1&quot;...}"></textarea></label>
         <pre class="mono" id="fsigOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
       </div>
     </section>

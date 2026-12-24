@@ -16,6 +16,7 @@ class PrivacidadeSsiViewModel {
     if ($('#qrScanBtn')) $('#qrScanBtn').onclick = () => this._escanearQr();
     if ($('#kycGenBtn')) $('#kycGenBtn').onclick = () => this._gerarKycZk();
     if ($('#fsigBtn')) $('#fsigBtn').onclick = () => this._assinarArquivo();
+    if ($('#fsigVerBtn')) $('#fsigVerBtn').onclick = () => this._verificarArquivo();
   }
 
   async _derivarPairwise(rotacionar = false) {
@@ -120,6 +121,25 @@ class PrivacidadeSsiViewModel {
       toast(`Arquivo ${recibo.fileName} assinado com Ed25519`);
     } catch (erro) {
       toast(erro.message || 'Erro ao assinar arquivo', true);
+    }
+  }
+
+  async _verificarArquivo() {
+    const out = $('#fsigOut');
+    const input = $('#fsigFile');
+    if (!out || !input) return;
+    try {
+      const f = input.files && input.files[0];
+      const reciboJson = $('#fsigRecibo')?.value || '';
+      const uc = new FileSignatureUseCase();
+      const res = await uc.VerificarArquivo(f, reciboJson);
+      out.hidden = false;
+      out.textContent = `ASSINATURA VÁLIDA\nArquivo: ${res.fileName}\nEmissor: ${res.verifiedDid}\nSHA-256: ${res.fileSha256}\nData: ${res.signedAt}`;
+      toast('Assinatura do arquivo confirmada');
+    } catch (erro) {
+      out.hidden = false;
+      out.textContent = `INVÁLIDO: ${erro.message}`;
+      toast(erro.message || 'Falha ao verificar arquivo', true);
     }
   }
 }

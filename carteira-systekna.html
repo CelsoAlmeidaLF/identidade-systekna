@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- Só roda o script desta página (o hash é calculado por scripts/build.js). Nada é carregado de fora do site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cjd5NXWmW/J3/yvmRcKm7SkERWiPZdbQgf3nG808cRk='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Oofkqn0t4NuE5OlCvVyBlYsX05OUmwzNjoB0xXwvd94='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com http://127.0.0.1:* http://localhost:* https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#DCEBFA" id="metaTheme">
 <link rel="manifest" href="carteira.webmanifest">
@@ -383,7 +383,7 @@ body[data-screen="sApp"] .dock{display:grid}
 <body data-screen="">
 <div class="sky"></div>
 <div class="orbs"><i class="o1"></i><i class="o2"></i><i class="o3"></i></div>
-<p class="ver boot" aria-hidden="true">Versão 1.7.0</p>
+<p class="ver boot" aria-hidden="true">Versão 1.8.0</p>
 
 <section class="screen" id="sWelcome">
   <div class="wrap center">
@@ -395,7 +395,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <button class="btn ghost" id="goInstall" data-install hidden>Instalar no celular</button>
     <p class="fine">Ambiente de teste. Nada sai deste aparelho sem você copiar.</p>
     <p class="fine warn-t" id="unsupported" hidden>Este navegador não tem Ed25519 e X25519 no WebCrypto. Atualize o Chrome, Safari ou Firefox.</p>
-    <p class="ver">Versão 1.7.0</p>
+    <p class="ver">Versão 1.8.0</p>
   </div>
 </section>
 
@@ -445,7 +445,7 @@ body[data-screen="sApp"] .dock{display:grid}
     <div class="pad" id="pinPad"></div>
     <button class="btn ghost" id="bioBtn" hidden>Usar biometria</button>
     <button class="link" id="pinLink">Esqueci meu PIN</button>
-    <p class="ver">Versão 1.7.0</p>
+    <p class="ver">Versão 1.8.0</p>
   </div>
 </section>
 
@@ -501,6 +501,7 @@ body[data-screen="sApp"] .dock{display:grid}
         <label class="f" style="margin-top:0"><span>Título do documento</span><input id="envTitle" autocomplete="off" placeholder="Contrato de Prestação de Serviços"></label>
         <label class="f"><span>Conteúdo (Markdown)</span><textarea id="envMd" rows="5" placeholder="# Cláusula 1&#10;Escreva o documento em Markdown..."></textarea></label>
         <label class="f"><span>E-mail do destinatário (opcional — salvo apenas como hash SHA-256 PII)</span><input id="envEmail" type="email" autocomplete="off" placeholder="cliente@exemplo.com"></label>
+        <label class="f"><span>Chave X25519 do destinatário (opcional — cifra o corpo do .envc)</span><input id="envToX" class="mono" autocomplete="off" placeholder="z6LS…"></label>
         <details class="raw" style="margin-top:10px">
           <summary>Carimbar no VPS Guardian (opcional)</summary>
           <label class="f"><span>URL do Guardian</span><input id="envGrUrl" class="mono" placeholder="http://127.0.0.1:5080" autocomplete="off"></label>
@@ -547,9 +548,10 @@ body[data-screen="sApp"] .dock{display:grid}
         <button class="btn ghost" id="kycGenBtn">Gerar Prova KYC Zero-Knowledge</button>
         <pre class="mono" id="kycOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
 
-        <div class="sec-h" style="margin-top:16px">Assinar Arquivo Binário (PDF, PNG, DOCX)</div>
+        <div class="sec-h" style="margin-top:16px">Assinar / Verificar Arquivo Binário (PDF, PNG, DOCX)</div>
         <label class="f" style="margin-top:0"><span>Selecionar arquivo</span><input id="fsigFile" type="file"></label>
-        <button class="btn ghost" id="fsigBtn">Assinar arquivo com Ed25519</button>
+        <div class="pair"><button class="btn ghost" id="fsigBtn">Assinar com Ed25519</button><button class="btn ghost" id="fsigVerBtn">Verificar Arquivo + Recibo</button></div>
+        <label class="f"><span>Recibo JSON (para verificação)</span><textarea id="fsigRecibo" class="mono" rows="3" spellcheck="false" placeholder="{&quot;schema&quot;:&quot;stk.filesig.v1&quot;...}"></textarea></label>
         <pre class="mono" id="fsigOut" hidden style="margin-top:10px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
       </div>
     </section>
@@ -640,7 +642,7 @@ function b58dec(str){let n=0n;for(const c of str){const i=B58.indexOf(c);if(i<0)
 const shortDid=d=>d?d.slice(0,15)+'…'+d.slice(-6):'';
 const fmtDate=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
 const fmtTime=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
-const APP_VERSION='1.7.0';
+const APP_VERSION='1.8.0';
 const store={get(k){try{return localStorage.getItem(APP.db+':'+k)}catch{return null}},set(k,v){try{localStorage.setItem(APP.db+':'+k,v)}catch{}}};
 const fold=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 
@@ -3217,7 +3219,7 @@ class EnvelopeEnvcUseCase {
       .join('');
   }
 
-  async SelarDocumento({ titulo, conteudoMarkdown, destinatarioEmail = '', guardianUrl = '', guardianKey = '' }) {
+  async SelarDocumento({ titulo, conteudoMarkdown, destinatarioEmail = '', destinatarioXPub = '', guardianUrl = '', guardianKey = '' }) {
     if (!ses || !ses.ed || !ses.did) {
       throw new Error('Desbloqueie a carteira antes de selar um envelope.');
     }
@@ -3230,15 +3232,24 @@ class EnvelopeEnvcUseCase {
       ? await this._sha256Hex(destinatarioEmail.trim().toLowerCase())
       : null;
 
+    let conteudoFinal = corpo;
+    let cifrado = false;
+    if (destinatarioXPub && destinatarioXPub.trim()) {
+      if (typeof sealMsg !== 'function') throw new Error('Cifragem X25519 indisponível.');
+      conteudoFinal = await sealMsg(corpo, destinatarioXPub.trim());
+      cifrado = true;
+    }
+
     const payload = {
       schema: 'stk.envelope.envc.v1',
       title: (titulo || 'Documento sem título').trim(),
       format: 'markdown',
+      encrypted: cifrado,
       createdAt: criadoEm,
       issuerDid: ses.did,
       contentSha256,
       recipientPiiHash: recipientHash,
-      content: corpo
+      content: conteudoFinal
     };
 
     const jwt = await signJwt(
@@ -3282,19 +3293,26 @@ class EnvelopeEnvcUseCase {
 
     const verificado = await verifyJwt(env.jwt, 'stk.envc+jwt');
     const payload = verificado.payload || {};
-    const hashCalculado = await this._sha256Hex(payload.content || '');
+    let textoAberto = payload.content || '';
+    if (payload.encrypted) {
+      if (typeof openMsg !== 'function') throw new Error('Decifragem X25519 indisponível.');
+      const aberto = await openMsg(textoAberto);
+      textoAberto = typeof aberto === 'string' ? aberto : (aberto?.text || '');
+    }
+    const hashCalculado = await this._sha256Hex(textoAberto);
     if (hashCalculado !== payload.contentSha256) {
       throw new Error('Integridade violada: o hash SHA-256 do conteúdo não confere.');
     }
 
     return {
       valido: true,
+      encrypted: Boolean(payload.encrypted),
       title: payload.title || 'Sem título',
       issuerDid: payload.issuerDid || verificado.did,
       createdAt: payload.createdAt || '',
       contentSha256: payload.contentSha256,
       recipientPiiHash: payload.recipientPiiHash || null,
-      content: payload.content || '',
+      content: textoAberto,
       guardianSeal: env.guardianSeal || null
     };
   }
@@ -4652,6 +4670,7 @@ class EnvelopeEnvcViewModel {
         titulo: $('#envTitle')?.value || '',
         conteudoMarkdown: $('#envMd')?.value || '',
         destinatarioEmail: $('#envEmail')?.value || '',
+        destinatarioXPub: $('#envToX')?.value || '',
         guardianUrl: $('#envGrUrl')?.value || '',
         guardianKey: $('#envGrKey')?.value || ''
       });
@@ -4736,6 +4755,7 @@ class PrivacidadeSsiViewModel {
     if ($('#qrScanBtn')) $('#qrScanBtn').onclick = () => this._escanearQr();
     if ($('#kycGenBtn')) $('#kycGenBtn').onclick = () => this._gerarKycZk();
     if ($('#fsigBtn')) $('#fsigBtn').onclick = () => this._assinarArquivo();
+    if ($('#fsigVerBtn')) $('#fsigVerBtn').onclick = () => this._verificarArquivo();
   }
 
   async _derivarPairwise(rotacionar = false) {
@@ -4840,6 +4860,25 @@ class PrivacidadeSsiViewModel {
       toast(`Arquivo ${recibo.fileName} assinado com Ed25519`);
     } catch (erro) {
       toast(erro.message || 'Erro ao assinar arquivo', true);
+    }
+  }
+
+  async _verificarArquivo() {
+    const out = $('#fsigOut');
+    const input = $('#fsigFile');
+    if (!out || !input) return;
+    try {
+      const f = input.files && input.files[0];
+      const reciboJson = $('#fsigRecibo')?.value || '';
+      const uc = new FileSignatureUseCase();
+      const res = await uc.VerificarArquivo(f, reciboJson);
+      out.hidden = false;
+      out.textContent = `ASSINATURA VÁLIDA\nArquivo: ${res.fileName}\nEmissor: ${res.verifiedDid}\nSHA-256: ${res.fileSha256}\nData: ${res.signedAt}`;
+      toast('Assinatura do arquivo confirmada');
+    } catch (erro) {
+      out.hidden = false;
+      out.textContent = `INVÁLIDO: ${erro.message}`;
+      toast(erro.message || 'Falha ao verificar arquivo', true);
     }
   }
 }

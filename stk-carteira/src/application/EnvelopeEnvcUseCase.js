@@ -12,7 +12,7 @@ class EnvelopeEnvcUseCase {
       .join('');
   }
 
-  async SelarDocumento({ titulo, conteudoMarkdown, destinatarioEmail = '', guardianUrl = '', guardianKey = '' }) {
+  async SelarDocumento({ titulo, conteudoMarkdown, destinatarioEmail = '', destinatarioXPub = '', guardianUrl = '', guardianKey = '' }) {
     if (!ses || !ses.ed || !ses.did) {
       throw new Error('Desbloqueie a carteira antes de selar um envelope.');
     }
@@ -25,15 +25,24 @@ class EnvelopeEnvcUseCase {
       ? await this._sha256Hex(destinatarioEmail.trim().toLowerCase())
       : null;
 
+    let conteudoFinal = corpo;
+    let cifrado = false;
+    if (destinatarioXPub && destinatarioXPub.trim()) {
+      if (typeof sealMsg !== 'function') throw new Error('Cifragem X25519 indisponível.');
+      conteudoFinal = await sealMsg(corpo, destinatarioXPub.trim());
+      cifrado = true;
+    }
+
     const payload = {
       schema: 'stk.envelope.envc.v1',
       title: (titulo || 'Documento sem título').trim(),
       format: 'markdown',
+      encrypted: cifrado,
       createdAt: criadoEm,
       issuerDid: ses.did,
       contentSha256,
       recipientPiiHash: recipientHash,
-      content: corpo
+      content: conteudoFinal
     };
 
     const jwt = await signJwt(
@@ -77,19 +86,26 @@ class EnvelopeEnvcUseCase {
 
     const verificado = await verifyJwt(env.jwt, 'stk.envc+jwt');
     const payload = verificado.payload || {};
-    const hashCalculado = await this._sha256Hex(payload.content || '');
+    let textoAberto = payload.content || '';
+    if (payload.encrypted) {
+      if (typeof openMsg !== 'function') throw new Error('Decifragem X25519 indisponível.');
+      const aberto = await openMsg(textoAberto);
+      textoAberto = typeof aberto === 'string' ? aberto : (aberto?.text || '');
+    }
+    const hashCalculado = await this._sha256Hex(textoAberto);
     if (hashCalculado !== payload.contentSha256) {
       throw new Error('Integridade violada: o hash SHA-256 do conteúdo não confere.');
     }
 
     return {
       valido: true,
+      encrypted: Boolean(payload.encrypted),
       title: payload.title || 'Sem título',
       issuerDid: payload.issuerDid || verificado.did,
       createdAt: payload.createdAt || '',
       contentSha256: payload.contentSha256,
       recipientPiiHash: payload.recipientPiiHash || null,
-      content: payload.content || '',
+      content: textoAberto,
       guardianSeal: env.guardianSeal || null
     };
   }
