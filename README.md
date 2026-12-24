@@ -1,6 +1,6 @@
 # 🆔 Identidade Soberana Systekna
 
-> **Versão Oficial:** v1.2.3 · MVP em desenvolvimento  
+> **Versão Oficial:** v1.3.0 · MVP em homologação  
 > **Arquitetura:** Client-side Zero-Knowledge · Criptografia Assimétrica (Ed25519 / X25519) · Identidades Descentralizadas (`did:key`) e Credenciais Verificáveis (`cv:key`)  
 > **Publicação:** [GitHub Pages](https://celsoalmeidalf.github.io/identidade-systekna/)  
 
