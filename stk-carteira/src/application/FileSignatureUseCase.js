@@ -26,11 +26,7 @@ class FileSignatureUseCase {
       issuerDid: ses.did,
       signedAt: new Date().toISOString()
     };
-    const jwt = await signJwt(
-      { alg: 'EdDSA', typ: 'stk.filesig+jwt', kid: ses.did },
-      payload,
-      ses.ed.privateKey
-    );
+    const jwt = await signJWT('stk.filesig+jwt', payload, ses);
     return { ...payload, jwt };
   }
 
@@ -38,7 +34,8 @@ class FileSignatureUseCase {
     if (!file) throw new Error('Selecione o arquivo original para conferir.');
     const recibo = CanonicalJsonCodec.ParseEstrito(reciboJson);
     if (!recibo || !recibo.jwt) throw new Error('Recibo de assinatura inválido.');
-    const verificado = await verifyJwt(recibo.jwt, 'stk.filesig+jwt');
+    const verificado = await verifyJWT(recibo.jwt, 'stk.filesig+jwt');
+    if (!verificado || !verificado.ok) throw new Error('Assinatura Ed25519 do arquivo inválida.');
     const hashAtual = await this.HashArquivo(await file.arrayBuffer());
     if (hashAtual !== verificado.payload?.fileSha256) {
       throw new Error('Arquivo adulterado: o hash SHA-256 não confere com a assinatura.');

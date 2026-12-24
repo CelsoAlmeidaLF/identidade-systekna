@@ -75,12 +75,16 @@ class PairwiseDidCodec {
       epoch
     );
     try {
-      if (typeof edFromSeed !== 'function' || typeof didFromEd !== 'function') {
-        throw new Error('Funções criptográficas Ed25519 do núcleo não carregadas.');
+      if (typeof deriveIdentity === 'function') {
+        const id = await deriveIdentity(seed32, `pairwise/${slug}/${ep}`);
+        return { serviceId: slug, epoch: ep, did: id.did, ed: id.ed, x: id.x, xMb: id.xMb };
       }
-      const ed = await edFromSeed(seed32);
-      const did = didFromEd(ed.pubRaw);
-      return { serviceId: slug, epoch: ep, did, ed };
+      if (typeof edFromSeed === 'function' && typeof didFromEd === 'function') {
+        const ed = await edFromSeed(seed32);
+        const did = didFromEd(ed.pubRaw);
+        return { serviceId: slug, epoch: ep, did, ed };
+      }
+      throw new Error('Funções criptográficas Ed25519 do núcleo não carregadas.');
     } finally {
       if (typeof zeroizarBuffer === 'function') zeroizarBuffer(seed32);
       else seed32.fill(0);

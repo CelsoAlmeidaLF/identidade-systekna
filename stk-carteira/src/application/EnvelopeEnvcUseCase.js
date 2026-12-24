@@ -28,8 +28,8 @@ class EnvelopeEnvcUseCase {
     let conteudoFinal = corpo;
     let cifrado = false;
     if (destinatarioXPub && destinatarioXPub.trim()) {
-      if (typeof sealMsg !== 'function') throw new Error('Cifragem X25519 indisponível.');
-      conteudoFinal = await sealMsg(corpo, destinatarioXPub.trim());
+      if (typeof sealFor !== 'function') throw new Error('Cifragem X25519 indisponível.');
+      conteudoFinal = await sealFor(destinatarioXPub.trim(), corpo);
       cifrado = true;
     }
 
@@ -45,11 +45,7 @@ class EnvelopeEnvcUseCase {
       content: conteudoFinal
     };
 
-    const jwt = await signJwt(
-      { alg: 'EdDSA', typ: 'stk.envc+jwt', kid: ses.did },
-      payload,
-      ses.ed.privateKey
-    );
+    const jwt = await signJWT('stk.envc+jwt', payload, ses);
 
     const envelope = {
       schema: 'stk.envelope.envc.v1',
@@ -84,7 +80,8 @@ class EnvelopeEnvcUseCase {
     }
     if (!env || !env.jwt) throw new Error('Envelope .envc sem token JWT assinado.');
 
-    const verificado = await verifyJwt(env.jwt, 'stk.envc+jwt');
+    const verificado = await verifyJWT(env.jwt, 'stk.envc+jwt');
+    if (!verificado || !verificado.ok) throw new Error('Assinatura Ed25519 do envelope .envc inválida.');
     const payload = verificado.payload || {};
     let textoAberto = payload.content || '';
     if (payload.encrypted) {

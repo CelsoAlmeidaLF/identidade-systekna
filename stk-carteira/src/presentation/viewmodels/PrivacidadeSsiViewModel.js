@@ -56,10 +56,10 @@ class PrivacidadeSsiViewModel {
       if (selecionados.length === 0) throw new Error('Marque ao menos um campo para revelar.');
 
       const sd = await SdJwtCodec.CriarSdClaims(atributos);
-      const jwt = await signJwt(
-        { alg: 'EdDSA', typ: 'sd+jwt', kid: ses.did },
+      const jwt = await signJWT(
+        'sd+jwt',
         { iss: ses.did, iat: Math.floor(Date.now() / 1000), _sd_alg: sd._sd_alg, _sd: sd._sd },
-        ses.ed.privateKey
+        ses
       );
       const compact = SdJwtCodec.MontarApresentacao(jwt, sd.disclosures, selecionados);
       out.hidden = false;
